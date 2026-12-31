@@ -6,9 +6,7 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavMetadataKey
 import androidx.navigation3.runtime.get
@@ -65,8 +63,6 @@ private class BottomSheetScene<T : Any>(
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
         )
         SideEffect { sheetState = state }
-        // The sheet is a window of its own, which would hand its content the activity's lifecycle.
-        val lifecycleOwner = LocalLifecycleOwner.current
         ModalBottomSheet(
             onDismissRequest = {
                 if (!leaving) {
@@ -76,7 +72,11 @@ private class BottomSheetScene<T : Any>(
             },
             sheetState = state,
         ) {
-            CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner) { entry.Content() }
+            // The sheet is a window of its own, and its content has the activity's lifecycle. That is the right
+            // one for a sheet, which is on top for as long as it is there. The lifecycle that the navigation
+            // display gives an overlay is not used: when a sheet comes back from under a screen that was opened
+            // from it, that lifecycle never starts, and the form would not hear from its ViewModel.
+            entry.Content()
         }
     }
 
