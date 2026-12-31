@@ -1,13 +1,17 @@
 package com.kalorisparare.app.ui.nav
 
 import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -16,6 +20,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.lifecycle.ViewModelProvider
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -32,11 +37,14 @@ import com.kalorisparare.app.data.WeightsMigration
 import com.kalorisparare.app.ui.App
 import com.kalorisparare.app.domain.FoodUnit
 import com.kalorisparare.app.ui.AppTheme
+import com.kalorisparare.app.ui.common.Messages
 import com.kalorisparare.app.ui.grouped
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -50,9 +58,10 @@ import java.util.UUID
  * The main paths through the whole app, on a diary of its own that exists in memory only. The texts are read from
  * the app's resources, so the tests hold in every language and when a wording changes.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @RunWith(AndroidJUnit4::class)
 class AppPathsTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private val day = LocalDate.of(2026, 6, 15)
@@ -78,7 +87,13 @@ class AppPathsTest {
     private val addToBreakfast get() = text(R.string.add_food_to, text(R.string.meal_breakfast))
 
     @Before fun open() {
-        compose.setContent { AppTheme(dark = false) { App(container) } }
+        // Without the phone's keyboard: when it comes up on the test emulator the activity can be made anew, and the
+        // screen with it. Text and the keyboard's action key reach the fields all the same.
+        compose.setContent {
+            InterceptPlatformTextInput(interceptor = { _, _ -> awaitCancellation() }) {
+                AppTheme(dark = false) { App(container) }
+            }
+        }
     }
 
     @After fun close() {
@@ -131,7 +146,22 @@ class AppPathsTest {
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Porridge")).fetchSemanticsNodes().size == 1 }
     }
 
-    @Test fun theKeyboardsNextKeyGoesThroughTheFoodFormAndAWrongNumberIsToldInWords() {
+    @Test fun theKeyboardsNextKeyGoesThroughTheFoodFormAndAWrongNumberIsToldInWords() = nextGoesThroughTheFoodForm()
+
+    /**
+     * A phone that was last used with keys lets every button hold the focus, so Next has the unit chips to stop at
+     * between the name and the calories. Which of the two states a test finds depends on what ran before it.
+     */
+    @Test fun nextGoesThroughTheFoodFormOnAPhoneUsedWithKeysToo() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        try {
+            nextGoesThroughTheFoodForm()
+        } finally {
+            InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        }
+    }
+
+    private fun nextGoesThroughTheFoodForm() {
         compose.onNodeWithContentDescription(addToBreakfast).performClick()
         field(R.string.food_name).performTextInput("Porridge")
         field(R.string.food_name).performImeAction()
@@ -146,6 +176,26 @@ class AppPathsTest {
         field(R.string.kcal_per_portion).performImeAction()
         field(R.string.portions).assertIsFocused()
         compose.onNodeWithText(text(R.string.save)).assertIsEnabled()
+    }
+
+    /** A message that a tab's own screen shows, with no form closing and nothing else on the screen changing. */
+    @Test fun aMessageShowsOnATabWhereNothingElseChanges() {
+        for (tab in listOf(R.string.tab_day, R.string.tab_weight)) {
+            compose.onNodeWithText(text(tab)).performClick()
+            compose.waitForIdle()
+            val messages = ViewModelProvider(compose.activity)[Messages::class.java]
+            val message = "Removed on ${text(tab)}"
+            compose.runOnUiThread { messages.show(message, "Put back") }
+
+            compose.waitUntil(5_000) { compose.onAllNodes(hasText(message)).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(message).assertIsDisplayed()
+            compose.onNodeWithText("Put back").assertIsDisplayed()
+            // Above the app's bar, not behind it.
+            val bar = compose.onNodeWithText(text(R.string.tab_goal)).getUnclippedBoundsInRoot()
+            assertTrue(compose.onNodeWithText(message).getUnclippedBoundsInRoot().bottom <= bar.top)
+            compose.runOnUiThread { messages.host.currentSnackbarData?.dismiss() }
+            compose.waitUntil(5_000) { compose.onAllNodes(hasText(message)).fetchSemanticsNodes().isEmpty() }
+        }
     }
 
     @Test fun aTabIsFoundTheWayItWasLeft() {
