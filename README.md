@@ -2,7 +2,8 @@
 
 Android app for logging food and exercise against a daily calorie goal. The diary is stored only on the phone.
 
-- **Diary**: food per meal, exercise, and calories left for the day
+- **Diary**: food per meal, exercise, and calories left for the day, with a warning when the day goes over its goal
+- **Macros**: protein, carbs and fat per food, filled in from the food databases or typed; a pie chart shows the day's calories per meal or per macro
 - **Food search**: 2,600 Swedish foods and dishes offline, and packaged products online
 - **Barcode scanner**: finds packaged products; unknown ones are remembered after you fill them in once
 - **Training activities**: 60 activities with calories per minute worked out from your weight; give the minutes and get the calories, or type your own number
@@ -82,7 +83,7 @@ The diary is kept out of Android's cloud backup. When the user moves to a new ph
 
 ## Food data
 
-- **Livsmedelsverkets livsmedelsdatabas** (CC BY 4.0) ships with the app in `app/src/main/assets/livsmedel.tsv`. Run `python3 tools/update_livsmedel.py` to refresh it.
+- **Livsmedelsverkets livsmedelsdatabas** (CC BY 4.0) ships with the app in `app/src/main/assets/livsmedel.tsv`, with calories, protein, fat and carbs per 100 g. Run `python3 tools/update_livsmedel.py` to refresh it.
 - **Open Food Facts** (ODbL) is asked online, and gets the search words or barcode. It limits how often an app may ask, so searches are only sent when the user presses search, never while typing.
 
 Both licenses require the sources to be named; the search screen does this.
@@ -100,6 +101,6 @@ Kotlin and Jetpack Compose, in `app/src/main/java/com/kalorisparare/app`:
 
 The texts are in `app/src/main/res/values` (English) and `values-sv` (Swedish), one file per feature beside the shared `strings.xml`.
 
-A goal applies from the day it is saved, so earlier days keep the goal they had. When the database changes, raise the version in `Database.kt` and add a migration with a test in `MigrationTest`; the exported schemas are in `app/schemas`. Version 3 moved the weight from the goal settings into the weight log, inside the migration (`WeightsMigration`).
+A goal applies from the day it is saved, so earlier days keep the goal they had. When the database changes, raise the version in `Database.kt` and add a migration with a test in `MigrationTest`; the exported schemas are in `app/schemas`. Version 3 moved the weight from the goal settings into the weight log, inside the migration (`WeightsMigration`). Version 4 added protein, carbs and fat to diary entries and saved foods; entries from before have none, and the macro chart says how many are left out.
 
 The activities' intensities come from the 2024 Adult Compendium of Physical Activities; Om appen names this and the open-source libraries.

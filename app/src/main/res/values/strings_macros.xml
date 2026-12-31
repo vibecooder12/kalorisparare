@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Macros (protein, carbohydrates, fat): in the food form, in the diary\'s chart and the warning when the goal is passed. -->
+<resources>
+    <string name="protein">Protein</string>
+    <string name="carbs">Carbs</string>
+    <string name="fat">Fat</string>
+    <string name="macros_add">Add protein, carbs and fat</string>
+    <string name="macros_per_portion">Grams per portion (optional)</string>
+    <string name="macros_per_100_g">Grams per 100 g (optional)</string>
+    <string name="macros_per_100_ml">Grams per 100 ml (optional)</string>
+    <string name="protein_g">Protein (g)</string>
+    <string name="carbs_g">Carbs (g)</string>
+    <string name="fat_g">Fat (g)</string>
+    <string name="macro_range">From 0 to %1$s g.</string>
+    <string name="grams_short">%1$s\u00A0g</string>
+    <string name="percent">%1$d%%</string>
+
+    <string name="over_goal">You have eaten %1$s\u00A0kcal more than today\'s goal.</string>
+    <string name="went_over_goal">You are now %1$s\u00A0kcal over the day\'s goal</string>
+
+    <string name="split_title">The day\'s calories</string>
+    <string name="split_by_meal">Meals</string>
+    <string name="split_by_macros">Macros</string>
+    <string name="split_meals_description">Pie chart of the day\'s calories per meal. The same figures are in the list beside it.</string>
+    <string name="split_macros_description">Pie chart of how the calories divide into protein, carbs and fat. The same figures are in the list beside it.</string>
+    <string name="split_center_kcal">kcal</string>
+    <string name="split_macros_note">The shares are counted in calories: 4 kcal per gram of protein and carbs, 9 per gram of fat.</string>
+    <string name="split_macros_none">None of the day\'s entries has macros yet. Fill in protein, carbs and fat when you add food, or pick food from the search.</string>
+    <plurals name="split_macros_missing">
+        <item quantity="one">%1$d entry has no macros and is left out here.</item>
+        <item quantity="other">%1$d entries have no macros and are left out here.</item>
+    </plurals>
+</resources>

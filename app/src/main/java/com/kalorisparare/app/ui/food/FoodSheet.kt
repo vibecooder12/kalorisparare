@@ -31,6 +31,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.kalorisparare.app.domain.maxMacroGrams
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -187,6 +196,8 @@ fun FoodSheet(
             Text(stringResource(R.string.total_kcal, total.grouped(locale)), style = MaterialTheme.typography.titleMedium)
         }
 
+        MacroFields(state, viewModel)
+
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Meal.entries.forEach {
                 FilterChip(
@@ -251,6 +262,54 @@ private val FoodUnit.label: Int
         FoodUnit.GRAM -> R.string.unit_gram
         FoodUnit.MILLILITER -> R.string.unit_milliliter
     }
+
+/**
+ * Protein, carbohydrates and fat, for as much as the calories apply to. They are optional, so the fields stay
+ * folded away until the user asks for them or the food comes with them.
+ */
+@Composable
+private fun MacroFields(state: FoodFormState, viewModel: FoodFormViewModel) {
+    val draft = state.draft ?: return
+    val locale = appLocale()
+    val given = draft.protein.isNotEmpty() || draft.carbs.isNotEmpty() || draft.fat.isNotEmpty()
+    var open by rememberSaveable { mutableStateOf(false) }
+    if (!open && !given) {
+        TextButton(onClick = { open = true }) {
+            Icon(Icons.Default.Add, contentDescription = null)
+            Text(stringResource(R.string.macros_add), Modifier.padding(start = 8.dp))
+        }
+        return
+    }
+    val unit = draft.unit
+    val range = stringResource(R.string.macro_range, unit.maxMacroGrams().short(locale))
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            stringResource(
+                when (unit) {
+                    FoodUnit.PORTION -> R.string.macros_per_portion
+                    FoodUnit.GRAM -> R.string.macros_per_100_g
+                    FoodUnit.MILLILITER -> R.string.macros_per_100_ml
+                },
+            ),
+            Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleSmall,
+        )
+        FairRow {
+            NumberField(
+                draft.protein, viewModel::setProtein, stringResource(R.string.protein_g), state.proteinOk,
+                decimal = true, error = range,
+            )
+            NumberField(
+                draft.carbs, viewModel::setCarbs, stringResource(R.string.carbs_g), state.carbsOk,
+                decimal = true, error = range,
+            )
+            NumberField(
+                draft.fat, viewModel::setFat, stringResource(R.string.fat_g), state.fatOk,
+                decimal = true, error = range, imeAction = ImeAction.Done,
+            )
+        }
+    }
+}
 
 @get:StringRes
 private val FoodUnit.kcalLabel: Int

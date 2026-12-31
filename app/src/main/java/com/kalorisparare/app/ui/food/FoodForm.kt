@@ -13,6 +13,7 @@ import com.kalorisparare.app.data.Meal
 import com.kalorisparare.app.data.Product
 import com.kalorisparare.app.data.SavedFood
 import com.kalorisparare.app.domain.FoodUnit
+import com.kalorisparare.app.domain.UnitMacros
 import com.kalorisparare.app.ui.appLocale
 import com.kalorisparare.app.ui.common.stored
 import com.kalorisparare.app.ui.nav.BottomSheetSceneStrategy
@@ -55,6 +56,7 @@ data class FoodPrefill(
     val barcode: String? = null,
     val remember: Boolean = false,
     val notice: PrefillNotice? = null,
+    val macros: UnitMacros? = null,
 )
 
 fun Product.toPrefill() = FoodPrefill(
@@ -65,10 +67,11 @@ fun Product.toPrefill() = FoodPrefill(
     servingAmount = servingAmount,
     packageAmount = packageAmount,
     barcode = barcode,
+    macros = macrosPer100,
 )
 
 fun SavedFood.toPrefill() =
-    FoodPrefill(name = name, unitKcal = unitKcal, unit = unit, amount = amount, barcode = barcode)
+    FoodPrefill(name = name, unitKcal = unitKcal, unit = unit, amount = amount, barcode = barcode, macros = unitMacros)
 
 fun EntryProviderScope<NavKey>.foodEntries(shell: Shell) {
     entry<FoodForm>(metadata = BottomSheetSceneStrategy.sheet()) { key ->

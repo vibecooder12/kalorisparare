@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Makron (protein, kolhydrater, fett): i matformuläret, i dagbokens diagram och varningen när målet passeras. -->
+<resources>
+    <string name="protein">Protein</string>
+    <string name="carbs">Kolhydrater</string>
+    <string name="fat">Fett</string>
+    <string name="macros_add">Lägg till protein, kolhydrater och fett</string>
+    <string name="macros_per_portion">Gram per portion (valfritt)</string>
+    <string name="macros_per_100_g">Gram per 100 g (valfritt)</string>
+    <string name="macros_per_100_ml">Gram per 100 ml (valfritt)</string>
+    <string name="protein_g">Protein (g)</string>
+    <string name="carbs_g">Kolhydrater (g)</string>
+    <string name="fat_g">Fett (g)</string>
+    <string name="macro_range">Från 0 till %1$s g.</string>
+    <string name="grams_short">%1$s\u00A0g</string>
+    <string name="percent">%1$d\u00A0%%</string>
+
+    <string name="over_goal">Du har ätit %1$s\u00A0kcal mer än dagens mål.</string>
+    <string name="went_over_goal">Nu är du %1$s\u00A0kcal över dagens mål</string>
+
+    <string name="split_title">Dagens kalorier</string>
+    <string name="split_by_meal">Måltider</string>
+    <string name="split_by_macros">Makron</string>
+    <string name="split_meals_description">Cirkeldiagram över dagens kalorier per måltid. Samma siffror står i listan bredvid.</string>
+    <string name="split_macros_description">Cirkeldiagram över hur kalorierna fördelar sig på protein, kolhydrater och fett. Samma siffror står i listan bredvid.</string>
+    <string name="split_center_kcal">kcal</string>
+    <string name="split_macros_note">Andelarna är räknade på kalorier: 4 kcal per gram protein och kolhydrater, 9 per gram fett.</string>
+    <string name="split_macros_none">Ingen av dagens poster har makron än. Fyll i protein, kolhydrater och fett när du lägger till mat, eller välj mat från sökningen.</string>
+    <plurals name="split_macros_missing">
+        <item quantity="one">%1$d post saknar makron och är inte med här.</item>
+        <item quantity="other">%1$d poster saknar makron och är inte med här.</item>
+    </plurals>
+</resources>

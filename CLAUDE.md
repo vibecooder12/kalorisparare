@@ -43,6 +43,7 @@ Keep scripts and screenshots outside the project, in a folder that survives a re
 - **Privacy:** the diary stays on the phone. No accounts, analytics or ads. Only product searches and barcodes are sent, to Open Food Facts.
 - **A suggested goal is offered, never applied by itself.** When the weight changes, the goal form shows the new suggestion and the goal stays until the user accepts.
 - **What is open must survive Android putting the app away.** Screens are keys, each in its feature's folder, and a form keeps its draft in the saved state. The `@Serializable` classes under `ui/` keep their names in the release build (`app/proguard-rules.pro`).
+- **Macros are optional and never invented.** An entry without them stays without (`FoodEntry.macros` is null), is left out of the macro chart and is counted in its note. Macro shares are counted in calories (4, 4 and 9 kcal per gram).
 - **Calorie suggestions** never go below 1,200 kcal for women or 1,500 kcal for men, and cover ages 18 to 100 only.
 
 ## With the crew

@@ -4,6 +4,7 @@ import com.kalorisparare.app.data.HttpResult
 import com.kalorisparare.app.data.OpenFoodFacts
 import com.kalorisparare.app.data.SwedishFoods
 import com.kalorisparare.app.domain.FoodUnit
+import com.kalorisparare.app.domain.UnitMacros
 import com.kalorisparare.app.domain.isBarcode
 import com.kalorisparare.app.domain.isStoreBarcode
 import com.kalorisparare.app.domain.normalizeBarcode
@@ -47,6 +48,20 @@ class FoodSearchTest {
         assertTrue(swedishFoods.search("falukorv stekt", inEnglish = false).first().name.contains("falukorv stekt"))
         assertEquals("Rolled oats wholegrain", swedishFoods.search("havregryn", inEnglish = true).first().name)
         assertTrue(swedishFoods.search("  ", inEnglish = false).isEmpty())
+    }
+
+    @Test fun `foods and products come with their macros when the source has them`() = runBlocking {
+        // Rolled oats in the Swedish Food Agency's list: per 100 g.
+        assertEquals(UnitMacros(protein = 9.5, carbs = 64.1, fat = 7.0), swedishFoods.search("havregryn", inEnglish = false).first().macrosPer100)
+
+        fun lookUp(nutriments: String) = runBlocking {
+            OpenFoodFacts { HttpResult(200, """{"status":1,"product":{"product_name":"X","nutriments":{$nutriments}}}""") }.product("1")!!
+        }
+        val bread = lookUp(""""energy-kcal_100g":266,"proteins_100g":8.5,"carbohydrates_100g":46,"fat_100g":3.9""")
+        assertEquals(UnitMacros(8.5, 46.0, 3.9), bread.macrosPer100)
+        // A value that no food can have is dropped, the others stay. With none at all there are no macros.
+        assertEquals(UnitMacros(protein = 8.5), lookUp(""""proteins_100g":8.5,"fat_100g":390""").macrosPer100)
+        assertNull(lookUp(""""energy-kcal_100g":266""").macrosPer100)
     }
 
     @Test fun `product lookup prefers the Swedish name and adds the brand`() = runBlocking {

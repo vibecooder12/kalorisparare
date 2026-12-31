@@ -3,6 +3,7 @@ package com.kalorisparare.app.data
 import com.kalorisparare.app.domain.FoodUnit
 import com.kalorisparare.app.domain.MAX_KCAL_PER_100
 import com.kalorisparare.app.domain.normalizeBarcode
+import com.kalorisparare.app.domain.UnitMacros
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -108,6 +109,7 @@ fun parseProduct(json: JSONObject): Product? {
         packageAmount = json.amount("product_quantity"),
         barcode = json.text("code")?.let(::normalizeBarcode),
         soldInSweden = "en:sweden" in json.texts("countries") + json.texts("countries_tags"),
+        macrosPer100 = json.optJSONObject("nutriments")?.let(::macrosPer100),
     )
 }
 
@@ -115,6 +117,12 @@ fun parseProduct(json: JSONObject): Product? {
 private fun kcalPer100(nutriments: JSONObject): Int? {
     val kcal = nutriments.number("energy-kcal_100g") ?: nutriments.number("energy-kj_100g")?.let { it / 4.184 }
     return kcal?.roundToInt()?.takeIf { it in 0..MAX_KCAL_PER_100 }
+}
+
+/** Grams per 100 g or ml. A value that no food can have is treated as missing, like the calories. */
+private fun macrosPer100(nutriments: JSONObject): UnitMacros? {
+    fun grams(key: String) = nutriments.number(key)?.takeIf { it in 0.0..100.0 }
+    return UnitMacros(grams("proteins_100g"), grams("carbohydrates_100g"), grams("fat_100g")).orNull()
 }
 
 private fun JSONObject.isLiquid(): Boolean {
@@ -147,7 +155,7 @@ private fun httpGet(url: String): HttpResult {
     try {
         connection.connectTimeout = 10_000
         connection.readTimeout = 15_000
-        connection.setRequestProperty("User-Agent", "AndroidCalorieDiary/0.3")
+        connection.setRequestProperty("User-Agent", "AndroidCalorieDiary/0.4")
         val status = connection.responseCode
         val body = if (status == 200) connection.inputStream.bufferedReader().use { it.readText() } else ""
         return HttpResult(status, body)

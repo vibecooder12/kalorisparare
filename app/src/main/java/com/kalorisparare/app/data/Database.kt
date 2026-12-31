@@ -21,6 +21,8 @@ import androidx.room.migration.AutoMigrationSpec
 import androidx.sqlite.SQLiteConnection
 import com.kalorisparare.app.domain.FoodUnit
 import com.kalorisparare.app.domain.GoalCalculator
+import com.kalorisparare.app.domain.Macros
+import com.kalorisparare.app.domain.UnitMacros
 import kotlinx.coroutines.flow.Flow
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -31,6 +33,8 @@ enum class Meal { BREAKFAST, LUNCH, DINNER, SNACK }
 /**
  * @property unitKcal calories per portion, or per 100 g or ml, depending on [unit].
  * @property kcal total for the entry, calculated from [unitKcal] and [amount].
+ * @property unitProtein grams of protein in as much as [unitKcal] applies to; likewise [unitCarbs] and [unitFat].
+ *   Null when not given, as in every entry from before version 4.
  */
 @Entity(tableName = "food_entry", indices = [Index("date")])
 data class FoodEntry(
@@ -42,7 +46,16 @@ data class FoodEntry(
     val amount: Double,
     @ColumnInfo(defaultValue = "PORTION") val unit: FoodUnit,
     val kcal: Int,
-)
+    val unitProtein: Double? = null,
+    val unitCarbs: Double? = null,
+    val unitFat: Double? = null,
+) {
+    /** Grams of protein, carbohydrates and fat per portion or per 100 g or ml, or null when none was given. */
+    val unitMacros: UnitMacros? get() = UnitMacros(unitProtein, unitCarbs, unitFat).orNull()
+
+    /** The grams in the whole entry, or null when the entry has no macros. */
+    val macros: Macros? get() = unitMacros?.total(amount, unit)
+}
 
 /**
  * @property activity the id of the preset activity that the entry was made from. Null when the user typed the
@@ -73,7 +86,12 @@ data class SavedFood(
     @ColumnInfo(defaultValue = "1") val amount: Double,
     val barcode: String?,
     val lastUsed: Long,
-)
+    val unitProtein: Double? = null,
+    val unitCarbs: Double? = null,
+    val unitFat: Double? = null,
+) {
+    val unitMacros: UnitMacros? get() = UnitMacros(unitProtein, unitCarbs, unitFat).orNull()
+}
 
 @Entity(tableName = "goal_change")
 data class GoalChangeRow(@PrimaryKey val fromDate: LocalDate, val kcal: Int)
@@ -169,6 +187,9 @@ interface DiaryDao {
                 amount = entry.amount,
                 barcode = knownBarcode,
                 lastUsed = now,
+                unitProtein = entry.unitProtein,
+                unitCarbs = entry.unitCarbs,
+                unitFat = entry.unitFat,
             ),
         )
     }
@@ -245,10 +266,12 @@ class WeightsMigration(
 
 @Database(
     entities = [FoodEntry::class, ExerciseEntry::class, SavedFood::class, GoalChangeRow::class, WeightEntry::class],
-    version = 3,
+    version = 4,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = UnitsMigration::class),
         AutoMigration(from = 2, to = 3, spec = WeightsMigration::class),
+        // Version 4 adds protein, carbohydrates and fat to diary entries and saved foods. Older rows have none.
+        AutoMigration(from = 3, to = 4),
     ],
 )
 @TypeConverters(Converters::class)

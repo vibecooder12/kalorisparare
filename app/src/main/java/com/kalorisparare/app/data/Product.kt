@@ -1,12 +1,14 @@
 package com.kalorisparare.app.data
 
 import com.kalorisparare.app.domain.FoodUnit
+import com.kalorisparare.app.domain.UnitMacros
 
 /**
  * A food found in one of the databases.
  *
  * @property kcalPer100 per 100 g or ml, or null if the database doesn't say.
  * @property unit grams or milliliters.
+ * @property macrosPer100 protein, carbohydrates and fat per 100 g or ml, or null if the database says none of them.
  */
 data class Product(
     val name: String,
@@ -16,4 +18,5 @@ data class Product(
     val packageAmount: Double? = null,
     val barcode: String? = null,
     val soldInSweden: Boolean = true,
+    val macrosPer100: UnitMacros? = null,
 )

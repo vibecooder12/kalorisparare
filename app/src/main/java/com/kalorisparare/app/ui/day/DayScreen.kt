@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -30,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -101,6 +103,7 @@ fun DayScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { SummaryCard(day.summary, onSetGoal) }
+            if (day.food.isNotEmpty()) item(key = "split") { SplitCard(day.food) }
             Meal.entries.forEach { meal ->
                 item(key = meal.name) {
                     FoodSection(meal, day.food.filter { it.meal == meal }, onAdd = { onAddFood(meal) }, onEdit = onEditFood)
@@ -205,10 +208,31 @@ private fun SummaryCard(summary: DaySummary, onSetGoal: () -> Unit) {
                     Budget(summary, onSetGoal)
                     Figures(summary, Modifier.fillMaxWidth())
                 }
+                val remaining = summary.remaining
+                if (remaining != null && remaining < 0) OverGoal(-remaining)
                 if (summary.goal != null && summary.burned > 0 && !summary.exerciseAddsToBudget) {
                     Text(stringResource(R.string.exercise_not_added), style = MaterialTheme.typography.bodySmall)
                 }
             }
+        }
+    }
+}
+
+/** The warning that more has been eaten than the day's goal allows: a sign and words, in the colours for a fault. */
+@Composable
+private fun OverGoal(over: Int) {
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Default.Warning, contentDescription = null)
+            Text(stringResource(R.string.over_goal, over.grouped(appLocale())), style = MaterialTheme.typography.bodyLarge)
         }
     }
 }

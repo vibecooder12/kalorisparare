@@ -9,6 +9,8 @@ import com.kalorisparare.app.data.Repository
 import com.kalorisparare.app.data.SavedFood
 import com.kalorisparare.app.domain.FoodUnit
 import com.kalorisparare.app.domain.MAX_ENTRY_KCAL
+import com.kalorisparare.app.domain.UnitMacros
+import com.kalorisparare.app.domain.maxMacroGrams
 import com.kalorisparare.app.domain.toDecimalOrNull
 import com.kalorisparare.app.domain.totalKcal
 import com.kalorisparare.app.ui.common.stored
@@ -36,6 +38,9 @@ data class FoodDraft(
     val amount: String,
     val meal: Meal,
     val remember: Boolean,
+    val protein: String = "",
+    val carbs: String = "",
+    val fat: String = "",
 )
 
 /** How the food form ended. */
@@ -74,6 +79,20 @@ data class FoodFormState(
             return totalKcal(kcalValue ?: return null, amountValue ?: return null, unit)
         }
 
+    /** A typed macro in grams: null when the field is empty, [Double.NaN] when what it holds can't be used. */
+    private fun grams(text: String?, unit: FoodUnit?): Double? {
+        if (text.isNullOrBlank() || unit == null) return null
+        return text.toDecimalOrNull()?.takeIf { it >= 0 && it <= unit.maxMacroGrams() } ?: Double.NaN
+    }
+
+    val proteinOk: Boolean get() = grams(draft?.protein, draft?.unit)?.isNaN() != true
+    val carbsOk: Boolean get() = grams(draft?.carbs, draft?.unit)?.isNaN() != true
+    val fatOk: Boolean get() = grams(draft?.fat, draft?.unit)?.isNaN() != true
+
+    /** The typed macros, per portion or per 100 g or ml like the calories. Null when none is given. */
+    val macros: UnitMacros?
+        get() = draft?.run { UnitMacros(grams(protein, unit), grams(carbs, unit), grams(fat, unit)).orNull() }
+
     /** False when the total is more than one entry may hold. */
     val totalOk: Boolean get() = total.let { it != null && it <= MAX_ENTRY_KCAL }
 
@@ -83,7 +102,7 @@ data class FoodFormState(
     /** True when saving the food for next time would change nothing. */
     val alreadySaved: Boolean
         get() = match.let {
-            it != null && it.unitKcal == kcalValue && it.unit == draft?.unit &&
+            it != null && it.unitKcal == kcalValue && it.unit == draft?.unit && it.unitMacros == macros &&
                 (prefill?.barcode == null || prefill.barcode == it.barcode)
         }
 
@@ -95,7 +114,7 @@ data class FoodFormState(
             return savedFoods.filter { it != match && it.name.contains(name, ignoreCase = true) }.take(VISIBLE_SAVED_FOODS)
         }
 
-    val canSave: Boolean get() = draft?.name?.isNotBlank() == true && totalOk
+    val canSave: Boolean get() = draft?.name?.isNotBlank() == true && totalOk && proteinOk && carbsOk && fatOk
 }
 
 /**
@@ -133,9 +152,15 @@ class FoodFormViewModel(
         }
     }
 
+    private fun grams(value: Double?) = value?.short(locale) ?: ""
+
     private fun draftOf(entry: FoodEntry?): FoodDraft {
         val prefill = key.prefill
+        val macros = if (entry != null) entry.unitMacros else prefill?.macros
         return FoodDraft(
+            protein = grams(macros?.protein),
+            carbs = grams(macros?.carbs),
+            fat = grams(macros?.fat),
             name = entry?.name ?: prefill?.name ?: "",
             unit = entry?.unit ?: prefill?.unit ?: FoodUnit.PORTION,
             kcal = (entry?.unitKcal ?: prefill?.unitKcal)?.toString() ?: "",
@@ -156,6 +181,9 @@ class FoodFormViewModel(
     fun setName(name: String) = edit { it.copy(name = name) }
     fun setKcal(kcal: String) = edit { it.copy(kcal = kcal) }
     fun setAmount(amount: String) = edit { it.copy(amount = amount) }
+    fun setProtein(grams: String) = edit { it.copy(protein = grams) }
+    fun setCarbs(grams: String) = edit { it.copy(carbs = grams) }
+    fun setFat(grams: String) = edit { it.copy(fat = grams) }
     fun setMeal(meal: Meal) = edit { it.copy(meal = meal) }
     fun setRemember(remember: Boolean) = edit { it.copy(remember = remember) }
 
@@ -175,12 +203,23 @@ class FoodFormViewModel(
             } else {
                 draft.kcal
             },
-        )
+        ).let { changed ->
+            // The same goes for the macros that came with the calories.
+            if (!sameBasis && prefill?.macros != null) {
+                val macros = prefill.macros.takeIf { unit.basis == prefill.unit.basis }
+                changed.copy(protein = grams(macros?.protein), carbs = grams(macros?.carbs), fat = grams(macros?.fat))
+            } else {
+                changed
+            }
+        }
     }
 
     /** Fills in the form from a saved food. */
     fun pick(food: SavedFood) = edit {
-        it.copy(name = food.name, unit = food.unit, kcal = food.unitKcal.toString(), amount = food.amount.short(locale))
+        it.copy(
+            name = food.name, unit = food.unit, kcal = food.unitKcal.toString(), amount = food.amount.short(locale),
+            protein = grams(food.unitProtein), carbs = grams(food.unitCarbs), fat = grams(food.unitFat),
+        )
     }
 
     /** Takes a food off the list of saved foods. */
@@ -207,6 +246,9 @@ class FoodFormViewModel(
             amount = amount,
             unit = draft.unit,
             kcal = total,
+            unitProtein = state.macros?.protein,
+            unitCarbs = state.macros?.carbs,
+            unitFat = state.macros?.fat,
         )
         finish(FoodFormResult.Saved(entry.date)) {
             repository.logFood(entry, draft.remember && !state.alreadySaved, key.prefill?.barcode)

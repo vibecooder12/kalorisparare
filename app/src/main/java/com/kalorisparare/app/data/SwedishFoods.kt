@@ -1,5 +1,6 @@
 package com.kalorisparare.app.data
 
+import com.kalorisparare.app.domain.UnitMacros
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -13,7 +14,7 @@ import java.util.Locale
  * rebuilt with tools/update_livsmedel.py.
  */
 class SwedishFoods(private val open: () -> InputStream) {
-    private class Food(val swedish: String, val english: String, val kcal: Int) {
+    private class Food(val swedish: String, val english: String, val kcal: Int, val macros: UnitMacros?) {
         val swedishKey = swedish.searchKey()
         val englishKey = english.searchKey()
     }
@@ -32,7 +33,7 @@ class SwedishFoods(private val open: () -> InputStream) {
                 }
                 .sortedWith(compareBy({ it.first }, { it.second.swedish.length }))
                 .take(limit)
-                .map { (_, food) -> Product(if (inEnglish) food.english else food.swedish, food.kcal) }
+                .map { (_, food) -> Product(if (inEnglish) food.english else food.swedish, food.kcal, macrosPer100 = food.macros) }
         }
 
     /** Null without a match on every word; otherwise lower is better. */
@@ -51,7 +52,13 @@ class SwedishFoods(private val open: () -> InputStream) {
     private suspend fun foods(): List<Food> = mutex.withLock {
         loaded ?: withContext(Dispatchers.IO) {
             open().bufferedReader().useLines { lines ->
-                lines.map { it.split('\t') }.map { Food(it[1], it[2], it[3].toInt()) }.toList()
+                lines.map { it.split('\t') }.map { columns ->
+                    // Columns: number, Swedish name, English name, kcal, then protein, fat and carbohydrates in grams,
+                    // each empty when the database has no value. All per 100 g.
+                    fun grams(index: Int) = columns.getOrNull(index)?.toDoubleOrNull()
+                    val macros = UnitMacros(protein = grams(4), carbs = grams(6), fat = grams(5)).orNull()
+                    Food(columns[1], columns[2], columns[3].toInt(), macros)
+                }.toList()
             }
         }.also { loaded = it }
     }

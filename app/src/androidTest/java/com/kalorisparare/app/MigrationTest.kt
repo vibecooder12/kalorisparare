@@ -156,6 +156,23 @@ class MigrationTest {
         assertEquals(listOf(weightRow(day, 82.5)), after.getValue("weight_entry"))
     }
 
+    @Test fun everyRowOfVersion3IsKeptAndHasNoMacrosInVersion4() {
+        createVersion2()
+        legacyWeight = { 82.5 }
+        val before = migrateToVersion3()
+        helper.runMigrationsAndValidate(file, 4, true).close()
+        val after = stored { db -> before.keys.associateWith { db.rows(it) } }
+
+        val macros = setOf("unitProtein", "unitCarbs", "unitFat")
+        for ((table, rows) in before) {
+            val columns = rows.first().keys
+            assertEquals(table, rows, after.getValue(table).map { row -> row.filterKeys { it in columns } })
+            val added = after.getValue(table).first().keys - columns
+            assertEquals(table, if (table == "food_entry" || table == "saved_food") macros else emptySet(), added)
+            assertTrue(table, after.getValue(table).all { row -> added.all { row[it] == null } })
+        }
+    }
+
     @Test fun theDiaryOfVersion2OpensInTheAppWithItsWeight() = runBlocking {
         createVersion2()
         settings.edit {

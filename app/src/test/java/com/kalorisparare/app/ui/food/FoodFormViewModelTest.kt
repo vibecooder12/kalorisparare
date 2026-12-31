@@ -5,6 +5,7 @@ import com.kalorisparare.app.data.FoodEntry
 import com.kalorisparare.app.data.Meal
 import com.kalorisparare.app.data.TestDiary
 import com.kalorisparare.app.domain.FoodUnit
+import com.kalorisparare.app.domain.UnitMacros
 import com.kalorisparare.app.ui.common.MainDispatcherRule
 import com.kalorisparare.app.ui.common.afterRestore
 import com.kalorisparare.app.ui.common.await
@@ -149,6 +150,43 @@ class FoodFormViewModelTest {
         viewModel.state.await { it.result != null }
         assertEquals(266, diary.dao.foodEntries.single().kcal)
         assertEquals("7311071330525", diary.dao.savedFoodRows.single().barcode)
+    }
+
+    @Test fun `macros come with a product, are stored with the entry and the saved food, and follow the unit`() = runBlocking {
+        val prefill = FoodPrefill("LingonGrova", 266, FoodUnit.GRAM, amount = 36.0, macros = UnitMacros(8.5, 46.0, 3.9))
+        val viewModel = viewModel(new.copy(prefill = prefill))
+        assertEquals(listOf("8,5", "46", "3,9"), viewModel.ready().draft!!.run { listOf(protein, carbs, fat) })
+
+        // Per 100 g they would be wrong per portion, like the calories, and they come back with the unit.
+        viewModel.setUnit(FoodUnit.PORTION)
+        assertEquals(listOf("", "", ""), viewModel.state.value.draft!!.run { listOf(protein, carbs, fat) })
+        viewModel.setUnit(FoodUnit.GRAM)
+        assertEquals(UnitMacros(8.5, 46.0, 3.9), viewModel.state.value.macros)
+
+        // More than the food weighs can't be saved; an empty field is simply not known.
+        viewModel.setFat("120")
+        assertFalse(viewModel.state.value.fatOk)
+        assertFalse(viewModel.state.value.canSave)
+        viewModel.setFat("")
+        assertTrue(viewModel.state.value.canSave)
+        assertEquals(UnitMacros(8.5, 46.0, null), viewModel.state.value.macros)
+
+        viewModel.setAmount("72")
+        viewModel.setRemember(true)
+        viewModel.save()
+        viewModel.state.await { it.result != null }
+        val entry = diary.dao.foodEntries.single()
+        assertEquals(UnitMacros(8.5, 46.0, null), entry.unitMacros)
+        assertEquals(6.12, entry.macros!!.protein, 0.001)
+        assertEquals(UnitMacros(8.5, 46.0, null), diary.dao.savedFoodRows.single().unitMacros)
+
+        // The saved food fills them in again, and the entry opens with them when it is changed.
+        val again = viewModel()
+        again.pick(again.state.await { it.savedFoods.isNotEmpty() }.savedFoods.single())
+        assertEquals(listOf("8,5", "46", ""), again.state.value.draft!!.run { listOf(protein, carbs, fat) })
+        val stored = diary.repository.foodOn(entry.date).first().single()
+        val changing = viewModel(FoodForm(stored.date, stored.meal, stored.id))
+        assertEquals(listOf("8,5", "46", ""), changing.ready().draft!!.run { listOf(protein, carbs, fat) })
     }
 
     @Test fun `an entry is changed in place and keeps its day`() = runBlocking {
