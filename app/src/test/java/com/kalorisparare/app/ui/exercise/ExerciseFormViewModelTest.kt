@@ -198,6 +198,34 @@ class ExerciseFormViewModelTest {
             assertEquals(entry.copy(minutes = null, kcal = 280), diary.dao.exerciseEntries.single())
         }
 
+    @Test fun `an entry with a preset that this version does not know stays that preset when it is changed`() =
+        runTest {
+            val entry = logged(
+                ExerciseEntry(date = day, name = "Curling", minutes = 60, kcal = 420, activity = "curling_2031", kcalPerMinute = 7.0),
+            )
+            val form = form(ExerciseForm(day, entry.id))
+            assertNull(form.now.activity)
+            assertEquals(ExerciseDraft(name = "Curling", kcal = "420", minutes = "60"), form.now.draft)
+
+            form.setMinutes("45")
+            form.setKcal("315")
+            form.saved()
+            assertEquals(entry.copy(minutes = 45, kcal = 315), diary.dao.exerciseEntries.single())
+        }
+
+    @Test fun `an entry with an unknown preset is the user's own activity once they give it another name`() = runTest {
+        val entry = logged(
+            ExerciseEntry(date = day, name = "Curling", minutes = 60, kcal = 420, activity = "curling_2031", kcalPerMinute = 7.0),
+        )
+        val form = form(ExerciseForm(day, entry.id))
+        form.setName("Curling med jobbet")
+        form.saved()
+        assertEquals(
+            entry.copy(name = "Curling med jobbet", activity = null, kcalPerMinute = null),
+            diary.dao.exerciseEntries.single(),
+        )
+    }
+
     @Test fun `an entry made from a preset can become an activity of the user's own`() = runTest {
         val entry = logged(preset(run, minutes = 30, kcalPerMinute = 9.7))
         val form = form(ExerciseForm(day, entry.id, name = ""))

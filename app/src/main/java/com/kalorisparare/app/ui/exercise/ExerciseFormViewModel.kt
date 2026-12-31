@@ -227,13 +227,18 @@ class ExerciseFormViewModel(
         val kcal = state.kcalValue ?: return
         if (!state.canSave) return
         val name = if (state.activity != null) presetName ?: return else draft.name.trim()
-        // An entry that is changed keeps everything the form doesn't show.
+        // An entry that is changed keeps everything the form doesn't show. That includes a preset that this version
+        // does not know, from a newer one: it is shown as the user's own activity, and stays that preset with its
+        // rate for as long as the user leaves its name alone and does not choose another activity.
+        val unknown = existing?.takeIf {
+            state.activity == null && key.activity == null && key.name == null && it.name.trim() == name
+        }
         val entry = (existing ?: ExerciseEntry(date = key.date, name = name, minutes = null, kcal = kcal)).copy(
             name = name,
             minutes = state.minutesValue,
             kcal = kcal,
-            activity = state.activity?.id,
-            kcalPerMinute = state.rate?.kcalPerMinute,
+            activity = state.activity?.id ?: unknown?.activity,
+            kcalPerMinute = state.rate?.kcalPerMinute ?: unknown?.kcalPerMinute,
         )
         finish(ExerciseFormResult.Saved(entry.date)) { repository.saveExercise(entry) }
     }
