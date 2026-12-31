@@ -8,3 +8,6 @@ captures/
 *.jks
 *.keystore
 __pycache__/
+keystore.properties
+*.p12
+*.pfx
