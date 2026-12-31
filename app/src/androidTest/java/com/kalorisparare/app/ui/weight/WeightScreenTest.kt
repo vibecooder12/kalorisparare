@@ -12,9 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -50,7 +48,6 @@ import com.kalorisparare.app.ui.day.longDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
@@ -85,7 +82,6 @@ class WeightScreenTest {
             get() = MutableCreationExtras(activity.defaultViewModelCreationExtras).apply { set(VIEW_MODEL_STORE_OWNER_KEY, this@SheetOwner) }
     }
 
-    @OptIn(ExperimentalComposeUiApi::class)
     @Before fun open() {
         files = File(context.cacheDir, "weight-screen-test").apply { deleteRecursively() }
         database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
@@ -106,19 +102,15 @@ class WeightScreenTest {
         val messages = Messages()
         rule.setContent {
             var sheet by remember { mutableStateOf<LogWeight?>(null) }
-            // No keyboard comes up: on a phone with keys of its own that restarts the activity, and the test's
-            // activity then comes back empty.
-            InterceptPlatformTextInput(interceptor = { _, _ -> awaitCancellation() }) {
-                AppTheme(dark = false) {
-                    Scaffold(snackbarHost = { SnackbarHost(messages.host) }) { padding ->
-                        Box(Modifier.padding(padding)) {
-                            WeightTabContent(container, messages, onLog = { sheet = LogWeight(it) }, onGoal = {}, onSettings = {})
-                            sheet?.let { key ->
-                                val owner = remember(key) { SheetOwner(rule.activity) }
-                                CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
-                                    Surface(Modifier.fillMaxSize()) {
-                                        LogWeightContent(key, container, messages, onClose = { sheet = null }, onGoal = {})
-                                    }
+            AppTheme(dark = false) {
+                Scaffold(snackbarHost = { SnackbarHost(messages.host) }) { padding ->
+                    Box(Modifier.padding(padding)) {
+                        WeightTabContent(container, messages, onLog = { sheet = LogWeight(it) }, onGoal = {}, onSettings = {})
+                        sheet?.let { key ->
+                            val owner = remember(key) { SheetOwner(rule.activity) }
+                            CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+                                Surface(Modifier.fillMaxSize()) {
+                                    LogWeightContent(key, container, messages, onClose = { sheet = null }, onGoal = {})
                                 }
                             }
                         }
