@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="locale_tag">sv</string>
     <string name="app_name">Kalorispårare</string>
     <string name="tab_day">Dagbok</string>
     <string name="tab_history">Historik</string>
     <string name="tab_goal">Mål</string>
-    <string name="today">Idag</string>
-    <string name="yesterday">Igår</string>
-    <string name="tomorrow">Imorgon</string>
+    <string name="today">I dag</string>
+    <string name="yesterday">I går</string>
+    <string name="tomorrow">I morgon</string>
     <string name="previous_day">Föregående dag</string>
     <string name="next_day">Nästa dag</string>
     <string name="choose_date">Välj datum</string>
@@ -52,9 +52,16 @@
     <string name="kcal_burned">Förbrända kcal</string>
     <string name="minutes_optional">Minuter (valfritt)</string>
     <string name="minutes_short">%1$d min</string>
-    <string name="last_days">%1$d dagar</string>
+    <plurals name="last_days">
+        <item quantity="one">%1$d dag</item>
+        <item quantity="other">%1$d dagar</item>
+    </plurals>
     <string name="history_empty">Inget loggat under perioden än.</string>
-    <string name="average_eaten">ätit per dag i snitt (%1$d av %2$d dagar loggade)</string>
+    <!-- Antalet dagar i perioden, den andra siffran, avgör formen. -->
+    <plurals name="average_eaten">
+        <item quantity="one">ätit per dag i snitt (%1$d av %2$d dag loggad)</item>
+        <item quantity="other">ätit per dag i snitt (%1$d av %2$d dagar loggade)</item>
+    </plurals>
     <string name="goal_before_exercise">Mål, före träning</string>
     <string name="chart_description">Stapeldiagram över ätna kalorier per dag jämfört med målet. Samma siffror finns i listan nedanför.</string>
     <string name="burned_value">%1$s kcal förbränt</string>
@@ -136,4 +143,6 @@
     <string name="allow_camera">Tillåt kameran</string>
     <string name="open_settings">Öppna inställningar</string>
     <string name="camera_failed">Kameran kunde inte startas.</string>
+    <!-- Läses upp av skärmläsare för det nedtonade området bakom ett ark. Ersätter Compose-bibliotekets text, som på svenska blev "Stäng kalkylarket". -->
+    <string name="close_sheet" tools:override="true" tools:ignore="UnusedResources">Stäng arket</string>
 </resources>
