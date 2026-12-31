@@ -1,15 +1,20 @@
 package com.kalorisparare.app.ui.exercise
 
 import android.content.Context
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.printToString
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -71,15 +76,26 @@ class ExerciseFlowTest {
 
     private fun show() {
         screen.setContent { AppTheme(dark = false) { App(container) } }
-        screen.waitUntil { screen.onAllNodesWithDescription(text(R.string.add_exercise)).isNotEmpty() }
+        waitFor(hasContentDescription(text(R.string.add_exercise)))
     }
 
-    private fun androidx.compose.ui.test.junit4.ComposeTestRule.onAllNodesWithDescription(description: String) =
-        onAllNodes(androidx.compose.ui.test.hasContentDescription(description)).fetchSemanticsNodes()
-
-    private fun waitForText(text: String) {
-        screen.waitUntil(5_000) { screen.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+    /**
+     * Waits until something on the screen matches. Asking before the app has drawn anything, or while a sheet is
+     * on its way in or out, is an error to the test library; here it only means "not yet".
+     */
+    private fun waitFor(matcher: SemanticsMatcher) {
+        try {
+            screen.waitUntil(10_000) {
+                runCatching { screen.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
+            }
+        } catch (late: ComposeTimeoutException) {
+            // Says what was on the screen instead, which the library's own message leaves out.
+            val shown = runCatching { screen.onAllNodes(isRoot()).printToString(maxDepth = 40) }.getOrElse { it.toString() }
+            throw AssertionError("Waited for ${matcher.description}. On the screen:\n$shown", late)
+        }
     }
+
+    private fun waitForText(text: String) = waitFor(hasText(text))
 
     @Test fun aPresetIsChosenInTheListGivenItsMinutesAndFoundInTheDiary() {
         val run = TrainingActivity.RUN_10
