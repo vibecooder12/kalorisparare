@@ -1,0 +1,85 @@
+package com.kalorisparare.app.domain
+
+import java.time.LocalDate
+import kotlin.math.roundToInt
+
+enum class Sex { FEMALE, MALE }
+
+/** Everyday activity only. Logged workouts are counted separately, so they must not be included here. */
+enum class ActivityLevel(val factor: Double) {
+    SEDENTARY(1.2),
+    LIGHT(1.375),
+    MODERATE(1.55),
+    HIGH(1.725),
+}
+
+enum class GoalMode { SUGGESTED, MANUAL }
+
+data class GoalSettings(
+    val mode: GoalMode = GoalMode.SUGGESTED,
+    val manualKcal: Int? = null,
+    val sex: Sex? = null,
+    val birthYear: Int? = null,
+    val heightCm: Double? = null,
+    val weightKg: Double? = null,
+    val activity: ActivityLevel = ActivityLevel.SEDENTARY,
+    val weeklyChangeKg: Double = 0.0,
+    val exerciseAddsToBudget: Boolean = true,
+)
+
+/** @property raisedToMinimum true when the plain calculation landed below the lowest goal the app suggests. */
+data class SuggestedGoal(val kcal: Int, val maintenanceKcal: Int, val raisedToMinimum: Boolean)
+
+/** A goal that applies from [from] until the next change. */
+data class GoalChange(val from: LocalDate, val kcal: Int)
+
+object GoalCalculator {
+    val heightRange = 100.0..250.0
+    val weightRange = 30.0..350.0
+    val ageRange = 18..100
+    val manualRange = 500..10_000
+
+    private const val KCAL_PER_KG = 7700.0
+
+    fun minimumKcal(sex: Sex) = if (sex == Sex.FEMALE) 1200 else 1500
+
+    /** Mifflin-St Jeor resting expenditure times activity, shifted by the wanted weight change. Null if data is missing. */
+    fun suggest(settings: GoalSettings, today: LocalDate): SuggestedGoal? {
+        val sex = settings.sex ?: return null
+        val age = today.year - (settings.birthYear ?: return null)
+        val height = settings.heightCm ?: return null
+        val weight = settings.weightKg ?: return null
+        if (age !in ageRange || height !in heightRange || weight !in weightRange) return null
+
+        val resting = 10 * weight + 6.25 * height - 5 * age + if (sex == Sex.MALE) 5 else -161
+        val maintenance = resting * settings.activity.factor
+        val target = roundToTen(maintenance + settings.weeklyChangeKg * KCAL_PER_KG / 7)
+        val minimum = minimumKcal(sex)
+        return SuggestedGoal(
+            kcal = maxOf(target, minimum),
+            maintenanceKcal = roundToTen(maintenance),
+            raisedToMinimum = target < minimum,
+        )
+    }
+
+    private fun roundToTen(value: Double) = (value / 10).roundToInt() * 10
+}
+
+/** The goal in force on [date]. Days before the first goal use the first one. */
+fun List<GoalChange>.goalOn(date: LocalDate): Int? {
+    val sorted = sortedBy { it.from }
+    return (sorted.lastOrNull { it.from <= date } ?: sorted.firstOrNull())?.kcal
+}
+
+data class DaySummary(
+    val date: LocalDate,
+    val eaten: Int,
+    val burned: Int,
+    val goal: Int?,
+    val exerciseAddsToBudget: Boolean,
+) {
+    val budget: Int? get() = goal?.let { if (exerciseAddsToBudget) it + burned else it }
+
+    /** Negative when over budget. */
+    val remaining: Int? get() = budget?.let { it - eaten }
+}

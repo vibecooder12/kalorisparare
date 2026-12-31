@@ -1,0 +1,109 @@
+package com.kalorisparare.app
+
+import com.kalorisparare.app.data.HttpResult
+import com.kalorisparare.app.data.OpenFoodFacts
+import com.kalorisparare.app.data.SwedishFoods
+import com.kalorisparare.app.domain.FoodUnit
+import com.kalorisparare.app.domain.isBarcode
+import com.kalorisparare.app.domain.isStoreBarcode
+import com.kalorisparare.app.domain.normalizeBarcode
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.io.IOException
+import java.net.URLDecoder
+
+class FoodSearchTest {
+    private val swedishFoods = SwedishFoods { File("src/main/assets/livsmedel.tsv").inputStream() }
+
+    private fun hit(code: String, name: String, brand: String, kcal: Any?, country: String = "en:sweden") =
+        """{"code":"$code","product_name":"$name","brands":["xx:$brand"],"countries":["$country"],
+            "nutriments":{"energy-kcal_100g":$kcal}}"""
+
+    private fun answer(vararg hits: String) = HttpResult(200, """{"hits":[${hits.joinToString(",")}]}""")
+
+    @Test fun `barcodes are checked and normalized`() {
+        assertTrue(isBarcode("7310865004703"))
+        assertTrue(isBarcode("73513513"))
+        assertFalse(isBarcode("7310865004704"))
+        assertFalse(isBarcode("731086500470"))
+        assertFalse(isBarcode("73108650047x3"))
+        assertEquals("0012000161155", normalizeBarcode("012000161155"))
+        assertEquals("73513513", normalizeBarcode("73513513"))
+        assertTrue(isStoreBarcode("2367150112501"))
+        assertFalse(isStoreBarcode("20001308"))
+    }
+
+    @Test fun `Swedish foods are found with and without accents`() = runBlocking {
+        val withAccents = swedishFoods.search("köttbullar", inEnglish = false)
+        assertTrue(withAccents.first().name.startsWith("Köttbullar"))
+        assertEquals(withAccents, swedishFoods.search("kottbullar", inEnglish = false))
+        assertEquals(375, swedishFoods.search("havregryn", inEnglish = false).first().kcalPer100)
+        assertTrue(swedishFoods.search("falukorv stekt", inEnglish = false).first().name.contains("falukorv stekt"))
+        assertEquals("Rolled oats wholegrain", swedishFoods.search("havregryn", inEnglish = true).first().name)
+        assertTrue(swedishFoods.search("  ", inEnglish = false).isEmpty())
+    }
+
+    @Test fun `product lookup prefers the Swedish name and adds the brand`() = runBlocking {
+        val body = """{"status":1,"product":{"code":"7311071330525","product_name":"Lincoln Grovs",
+            "product_name_sv":"LingonGrova","brands":"Pågen, Pågen AB","countries_tags":["en:sweden"],
+            "product_quantity":"500","product_quantity_unit":"g","serving_quantity":36,
+            "nutriments":{"energy-kcal_100g":266}}}"""
+        val product = OpenFoodFacts { HttpResult(200, body) }.product("7311071330525")!!
+        assertEquals("LingonGrova, Pågen", product.name)
+        assertEquals(266, product.kcalPer100)
+        assertEquals(36.0, product.servingAmount!!, 0.0)
+        assertEquals(500.0, product.packageAmount!!, 0.0)
+        assertTrue(product.soldInSweden)
+    }
+
+    @Test fun `drinks use milliliters, kJ is converted and impossible values are dropped`() = runBlocking {
+        fun lookUp(fields: String) = runBlocking {
+            OpenFoodFacts { HttpResult(200, """{"status":1,"product":{"product_name":"X",$fields}}""") }.product("1")!!
+        }
+        val drink = lookUp(""""quantity":"1,5 l","nutriments":{"energy-kj_100g":196}""")
+        assertEquals(FoodUnit.MILLILITER, drink.unit)
+        assertEquals(47, drink.kcalPer100)
+        assertNull(lookUp(""""quantity":"200 g","nutriments":{"energy-kcal_100g":31500}""").kcalPer100)
+        assertNull(lookUp(""""nutriments":{}""").kcalPer100)
+    }
+
+    @Test fun `unknown products and failures are told apart`() {
+        runBlocking { assertNull(OpenFoodFacts { HttpResult(404, "") }.product("7300000000000")) }
+        assertThrows(IOException::class.java) {
+            runBlocking { OpenFoodFacts { HttpResult(503, "") }.product("7300000000000") }
+        }
+        assertThrows(IOException::class.java) {
+            runBlocking { OpenFoodFacts { HttpResult(200, "<html>") }.product("7300000000000") }
+        }
+    }
+
+    @Test fun `search with few hits is widened and best matches come first`() = runBlocking {
+        val queries = mutableListOf<String>()
+        val service = OpenFoodFacts { url ->
+            val query = URLDecoder.decode(url.substringAfter("&q="), "UTF-8").also { queries += it }
+            if ("OR" in query) {
+                answer(hit("1", "Vanillas", "pagen", 288), hit("2", "Lingongrova", "pagen", 279), hit("3", "Mjöl", "x", "null"))
+            } else {
+                answer()
+            }
+        }
+        assertEquals(listOf("Lingongrova, Pagen", "Vanillas, Pagen"), service.search("pågen: lingongrova").map { it.name })
+        assertEquals(
+            listOf("pågen lingongrova countries:\"en:sweden\"", "(pågen OR lingongrova) countries:\"en:sweden\""),
+            queries,
+        )
+    }
+
+    @Test fun `products from other countries are only a last resort`() = runBlocking {
+        val service = OpenFoodFacts { url ->
+            if ("sweden" in url) answer() else answer(hit("4", "Marmite", "marmite", 260, country = "en:france"))
+        }
+        assertFalse(service.search("marmite").single().soldInSweden)
+    }
+}
