@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
@@ -156,11 +155,12 @@ fun App(container: AppContainer) {
                 popTransitionSpec = fade,
                 onBack = navigator::back,
             )
-            // The host has the size of the screens at all times and puts each message at its bottom. A host that
-            // is as large as its message is nothing until there is one, and when a message came with nothing else
-            // on the screen changing, it was not moved to its place: it lay out of sight behind the bar.
-            SnackbarHost(messages.host, Modifier.fillMaxSize()) { message ->
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { Snackbar(message) }
+            // The messages lie at the bottom of a box of their own, which has the size of the screens and nothing
+            // else in it. Straight in the box above, a message that came while nothing else on the screen changed
+            // was not moved to its place and lay out of sight behind the bar. This box says nothing to a screen
+            // reader, so the screen under a message stays within reach.
+            Box(Modifier.fillMaxSize()) {
+                SnackbarHost(messages.host, Modifier.align(Alignment.BottomCenter))
             }
         }
     }

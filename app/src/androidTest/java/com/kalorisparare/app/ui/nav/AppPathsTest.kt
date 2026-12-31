@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Context
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
@@ -151,6 +152,19 @@ class AppPathsTest {
         files.deleteRecursively()
     }
 
+    /** The texts and descriptions that the phone's accessibility service gets of the window, as TalkBack does. */
+    private fun heardByAScreenReader(): Set<String> {
+        val heard = mutableSetOf<String>()
+        fun read(node: AccessibilityNodeInfo?) {
+            node ?: return
+            node.text?.let { heard += it.toString() }
+            node.contentDescription?.let { heard += it.toString() }
+            for (index in 0 until node.childCount) read(node.getChild(index))
+        }
+        read(InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow)
+        return heard
+    }
+
     private fun field(label: Int) = compose.onNode(hasSetTextAction() and hasText(text(label)))
 
     private fun addPorridge() {
@@ -240,6 +254,12 @@ class AppPathsTest {
             compose.waitUntil(5_000) { compose.onAllNodes(hasText(message)).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText(message).assertIsDisplayed()
             compose.onNodeWithText("Put back").assertIsDisplayed()
+            // The screen under the message is still there for a screen reader: a message must not cover it.
+            val settings = text(R.string.settings)
+            compose.waitUntil(5_000) {
+                val heard = heardByAScreenReader()
+                message in heard && settings in heard
+            }
             // Above the app's bar, not behind it.
             val bar = compose.onNodeWithText(text(R.string.tab_goal)).getUnclippedBoundsInRoot()
             assertTrue(compose.onNodeWithText(message).getUnclippedBoundsInRoot().bottom <= bar.top)
