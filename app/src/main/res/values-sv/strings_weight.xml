@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Viktspårarens texter: fliken Vikt, dess diagram och arket där en vikt loggas. -->
+<resources>
+    <string name="weight_amount">%1$s\u00A0kg</string>
+    <string name="weight_latest">Senaste vikt</string>
+    <!-- I dag, 31 december 2026 -->
+    <string name="weight_day_named">%1$s, %2$s</string>
+    <string name="weight_since">Sedan %1$s</string>
+    <string name="weight_last_30_days">Senaste 30 dagarna</string>
+    <string name="weight_empty_title">Följ din vikt</string>
+    <string name="weight_empty_text">Logga din vikt då och då, så ser du här hur den ändras över tid. Den senaste vikten är också den som appen använder när den föreslår ett kalorimål och räknar ut vad ett träningspass förbränner.</string>
+    <string name="weight_period_month">1 månad</string>
+    <string name="weight_period_quarter">3 månader</string>
+    <string name="weight_period_year">1 år</string>
+    <string name="weight_period_all">Allt</string>
+    <string name="weight_none_in_period">Ingen vikt loggades under den här perioden.</string>
+    <string name="weight_chart_caption">Vikt i kg. Skalan börjar vid %1$s\u00A0kg, inte vid noll.</string>
+    <plurals name="weight_chart_description">
+        <item quantity="one">Diagram över din vikt: %1$d vägning, den %3$s, %4$s\u00A0kg. Den finns i listan nedanför.</item>
+        <item quantity="other">Diagram över din vikt: %1$d vägningar från %2$s till %3$s, lägst %4$s\u00A0kg och högst %5$s\u00A0kg. Var och en finns i listan nedanför.</item>
+    </plurals>
+    <string name="weight_entries">Vägningar</string>
+    <string name="weight_first_entry">Första vägningen</string>
+    <string name="weight_since_previous">%1$s\u00A0kg sedan förra</string>
+    <string name="weight_remove">Ta bort vikten %1$s</string>
+    <string name="weight_removed">Vikten togs bort</string>
+    <string name="weight_change_title">Ändra vikt</string>
+    <string name="weight_field">Vikt (kg)</string>
+    <string name="weight_field_error">30 till 350 kg, med högst en decimal.</string>
+    <string name="weight_step_down">\u22120,1\u00A0kg</string>
+    <string name="weight_step_up">+0,1\u00A0kg</string>
+    <string name="weight_decrease">Minska med 0,1\u00A0kg</string>
+    <string name="weight_increase">Öka med 0,1\u00A0kg</string>
+    <string name="weight_replaces">%1$s har redan %2$s\u00A0kg. När du sparar ersätts den av den här vikten.</string>
+    <string name="weight_new_suggestion">Det föreslagna målet är nu %1$s\u00A0kcal per dag. Ditt mål är kvar som det är tills du väljer det nya.</string>
+    <string name="weight_open_goal">Öppna Mål</string>
+    <string name="weight_suggestion_message">Det föreslagna målet är nu %1$s\u00A0kcal</string>
+    <string name="weight_show_goal">Visa mål</string>
+</resources>

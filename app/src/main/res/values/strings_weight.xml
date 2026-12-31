@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The texts of the weight tracker: the Weight tab, its chart and the sheet in which a weight is logged. -->
+<resources>
+    <string name="weight_amount">%1$s\u00A0kg</string>
+    <string name="weight_latest">Latest weight</string>
+    <!-- Today, 31 December 2026 -->
+    <string name="weight_day_named">%1$s, %2$s</string>
+    <string name="weight_since">Since %1$s</string>
+    <string name="weight_last_30_days">Last 30 days</string>
+    <string name="weight_empty_title">Follow your weight</string>
+    <string name="weight_empty_text">Log your weight now and then, and see here how it changes over time. The latest weight is also what the app uses when it suggests a calorie goal and works out what a workout burns.</string>
+    <string name="weight_period_month">1 month</string>
+    <string name="weight_period_quarter">3 months</string>
+    <string name="weight_period_year">1 year</string>
+    <string name="weight_period_all">All</string>
+    <string name="weight_none_in_period">No weight was logged in this period.</string>
+    <string name="weight_chart_caption">Weight in kg. The scale starts at %1$s\u00A0kg, not at zero.</string>
+    <plurals name="weight_chart_description">
+        <item quantity="one">Chart of your weight: %1$d weigh-in, on %3$s, %4$s\u00A0kg. It is in the list below.</item>
+        <item quantity="other">Chart of your weight: %1$d weigh-ins from %2$s to %3$s, lowest %4$s\u00A0kg and highest %5$s\u00A0kg. Each one is in the list below.</item>
+    </plurals>
+    <string name="weight_entries">Weigh-ins</string>
+    <string name="weight_first_entry">First weigh-in</string>
+    <string name="weight_since_previous">%1$s\u00A0kg since the one before</string>
+    <string name="weight_remove">Remove the weight of %1$s</string>
+    <string name="weight_removed">Weight removed</string>
+    <string name="weight_change_title">Change weight</string>
+    <string name="weight_field">Weight (kg)</string>
+    <string name="weight_field_error">30 to 350 kg, with one decimal at most.</string>
+    <string name="weight_step_down">\u22120.1\u00A0kg</string>
+    <string name="weight_step_up">+0.1\u00A0kg</string>
+    <string name="weight_decrease">Decrease by 0.1\u00A0kg</string>
+    <string name="weight_increase">Increase by 0.1\u00A0kg</string>
+    <string name="weight_replaces">%1$s already has %2$s\u00A0kg. Saving puts this weight in its place.</string>
+    <string name="weight_new_suggestion">The suggested goal is now %1$s\u00A0kcal per day. Your goal stays as it is until you choose the new one.</string>
+    <string name="weight_open_goal">Open Goal</string>
+    <string name="weight_suggestion_message">The suggested goal is now %1$s\u00A0kcal</string>
+    <string name="weight_show_goal">Show goal</string>
+</resources>
