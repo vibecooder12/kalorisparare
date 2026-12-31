@@ -1,5 +1,10 @@
 package com.kalorisparare.app.ui.common
 
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -27,6 +32,26 @@ private val neon = listOf(
     Color(0xFFFF00E5), Color(0xFF00E5FF), Color(0xFF76FF03), Color(0xFFFFEA00), Color(0xFFFF6D00), Color(0xFFD500F9),
     Color(0xFFFF00E5),
 )
+
+/**
+ * A frame of the same neon colours around a card with rounded corners, wandering along it, with a soft glow.
+ */
+@Composable
+fun Modifier.neonBorder(corner: Dp = 12.dp): Modifier {
+    val transition = rememberInfiniteTransition(label = "neon")
+    val phase by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(5_000, easing = LinearEasing)), label = "phase")
+    return drawWithContent {
+        drawContent()
+        // The colours repeat every `period` along a slanted line, and the list ends where it begins, so moving the
+        // line by one period shows no seam.
+        val period = 240.dp.toPx()
+        val from = Offset(phase * period, 0f)
+        val brush = Brush.linearGradient(neon, from, from + Offset(period * 0.7f, period * 0.7f), TileMode.Repeated)
+        val radius = CornerRadius(corner.toPx())
+        drawRoundRect(brush, cornerRadius = radius, style = Stroke(9.dp.toPx()), alpha = 0.3f)
+        drawRoundRect(brush, cornerRadius = radius, style = Stroke(3.dp.toPx()))
+    }
+}
 
 /**
  * The look of a fever day: neon colours that glow in from the edges of the window, wander around it and breathe.

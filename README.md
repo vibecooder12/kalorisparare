@@ -5,6 +5,8 @@ Android app for logging food and exercise against a daily calorie goal. The diar
 - **Diary**: food per meal, exercise, and calories left for the day, with a warning when the day goes over its goal
 - **Macros**: protein, carbs and fat per food, filled in from the food databases or typed; a pie chart shows the day's calories per meal or per macro
 - **Macro goal**: a balanced split by default (20 % protein, 50 % carbs, 30 % fat), or a preset: high protein, high carb, low carb, LCHF or keto. The diary shows each macro's grams against the goal
+- **Goal weight**: set on the weight tab, with the time left to it. The pace comes from the weigh-ins of the last four weeks when the user weighs in regularly, otherwise from the weekly change of the calorie goal (10 kg at 1 kg a week is 10 weeks)
+- **Portions**: a product logged in portions gets its calories and macros per portion counted from its figures per 100 g or ml and the portion's size, which the database tells or the user fills in
 - **Fever mode**: every second Saturday, counted from 2 January 2027, is a fever day if the calorie goal was kept the 13 days before it: 700 kcal extra that day, and neon colours around the edges of the app. Debug builds have a switch under Settings that makes today a fever day
 - **Food search**: 2,600 Swedish foods and dishes offline, and packaged products online
 - **Barcode scanner**: finds packaged products; unknown ones are remembered after you fill them in once

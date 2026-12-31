@@ -85,7 +85,7 @@ class OpenFoodFacts(private val get: (String) -> HttpResult = ::httpGet) {
 
     private companion object {
         const val FIELDS = "code,product_name,product_name_sv,brands,quantity,product_quantity,product_quantity_unit," +
-            "serving_quantity,nutriments,countries,countries_tags"
+            "serving_quantity,serving_size,nutriments,countries,countries_tags"
         const val SWEDEN = " countries:\"en:sweden\""
         const val ENOUGH = 5
     }
@@ -100,29 +100,63 @@ fun parseProduct(json: JSONObject): Product? {
         brand == null || brand.searchKey() in title.searchKey() -> title
         else -> "$title, $brand"
     }
+    val liquid = json.isLiquid()
+    val nutriments = json.optJSONObject("nutriments")
+    // The size of a serving is often given even when the calories of a serving are not: as a number, or only in
+    // words such as "2 skivor (60 g)".
+    val serving = json.amount("serving_quantity")
+        ?: json.text("serving_size")?.let { servingAmount(it, liquid) }?.takeIf { it in 1.0..10_000.0 }
     return Product(
         name = name,
-        kcalPer100 = json.optJSONObject("nutriments")?.let(::kcalPer100),
-        unit = if (json.isLiquid()) FoodUnit.MILLILITER else FoodUnit.GRAM,
+        kcalPer100 = nutriments?.let { kcalPer100(it, serving) },
+        unit = if (liquid) FoodUnit.MILLILITER else FoodUnit.GRAM,
         // 100 is almost always the table's reference amount rather than a real serving.
-        servingAmount = json.amount("serving_quantity")?.takeIf { it != 100.0 },
+        servingAmount = serving?.takeIf { it != 100.0 },
         packageAmount = json.amount("product_quantity"),
         barcode = json.text("code")?.let(::normalizeBarcode),
         soldInSweden = "en:sweden" in json.texts("countries") + json.texts("countries_tags"),
-        macrosPer100 = json.optJSONObject("nutriments")?.let(::macrosPer100),
+        macrosPer100 = nutriments?.let { macrosPer100(it, serving) },
     )
 }
 
 /** Volunteers type these in, so impossible values are treated as missing. */
-private fun kcalPer100(nutriments: JSONObject): Int? {
-    val kcal = nutriments.number("energy-kcal_100g") ?: nutriments.number("energy-kj_100g")?.let { it / 4.184 }
+/**
+ * The grams or milliliters of a serving that is described in words: "30 g", "2 skivor (60 g)", "1 glas (2 dl)".
+ * A solid food's serving is its weight and a drink's its volume, so a measure of the other kind is not used.
+ */
+fun servingAmount(text: String, liquid: Boolean): Double? {
+    val measures = Regex("(\\d+(?:[.,]\\d+)?)\\s*(g|gram|ml|cl|dl|l)\\b", RegexOption.IGNORE_CASE).findAll(text)
+    return measures.firstNotNullOfOrNull { match ->
+        val number = match.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return@firstNotNullOfOrNull null
+        when (match.groupValues[2].lowercase()) {
+            "g", "gram" -> number.takeIf { !liquid }
+            "ml" -> number.takeIf { liquid }
+            "cl" -> (number * 10).takeIf { liquid }
+            "dl" -> (number * 100).takeIf { liquid }
+            else -> (number * 1000).takeIf { liquid }
+        }
+    }
+}
+
+/**
+ * Volunteers type these in, so impossible values are treated as missing. A product that only tells the energy of a
+ * serving gets it counted to 100 g or ml from the size of the serving.
+ */
+private fun kcalPer100(nutriments: JSONObject, serving: Double?): Int? {
+    fun kcal(per: String) = nutriments.number("energy-kcal_$per")
+        ?: (nutriments.number("energy-kj_$per") ?: nutriments.number("energy_$per"))?.let { it / 4.184 }
+    val kcal = kcal("100g") ?: serving?.let { size -> kcal("serving")?.let { it * 100 / size } }
     return kcal?.roundToInt()?.takeIf { it in 0..MAX_KCAL_PER_100 }
 }
 
 /** Grams per 100 g or ml. A value that no food can have is treated as missing, like the calories. */
-private fun macrosPer100(nutriments: JSONObject): UnitMacros? {
-    fun grams(key: String) = nutriments.number(key)?.takeIf { it in 0.0..100.0 }
-    return UnitMacros(grams("proteins_100g"), grams("carbohydrates_100g"), grams("fat_100g")).orNull()
+private fun macrosPer100(nutriments: JSONObject, serving: Double?): UnitMacros? {
+    fun grams(key: String): Double? {
+        val per100 = nutriments.number("${key}_100g")
+            ?: serving?.let { size -> nutriments.number("${key}_serving")?.let { (it * 1000 / size).roundToInt() / 10.0 } }
+        return per100?.takeIf { it in 0.0..100.0 }
+    }
+    return UnitMacros(grams("proteins"), grams("carbohydrates"), grams("fat")).orNull()
 }
 
 private fun JSONObject.isLiquid(): Boolean {
@@ -155,7 +189,7 @@ private fun httpGet(url: String): HttpResult {
     try {
         connection.connectTimeout = 10_000
         connection.readTimeout = 15_000
-        connection.setRequestProperty("User-Agent", "AndroidCalorieDiary/0.4")
+        connection.setRequestProperty("User-Agent", "AndroidCalorieDiary/1.0")
         val status = connection.responseCode
         val body = if (status == 200) connection.inputStream.bufferedReader().use { it.readText() } else ""
         return HttpResult(status, body)

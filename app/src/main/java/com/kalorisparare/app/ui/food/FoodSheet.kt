@@ -166,6 +166,21 @@ fun FoodSheet(
                 )
             }
         }
+        if (state.countsPortion && prefill != null) {
+            val liquid = prefill.unit == FoodUnit.MILLILITER
+            NumberField(
+                draft.portionSize, viewModel::setPortionSize,
+                stringResource(if (liquid) R.string.portion_size_ml else R.string.portion_size_g),
+                state.portionSizeOk,
+                Modifier.fillMaxWidth(),
+                decimal = true,
+                supportingText = stringResource(
+                    if (liquid) R.string.portion_size_help_ml else R.string.portion_size_help_g,
+                    (prefill.unitKcal ?: 0).grouped(locale),
+                ),
+                error = stringResource(R.string.number_above_zero, FoodUnit.GRAM.maxAmount.toInt().grouped(locale)),
+            )
+        }
         if (prefill != null && unit == prefill.unit) {
             val quickAmounts = listOfNotNull(
                 prefill.servingAmount?.let { R.string.one_serving to it },

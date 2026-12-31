@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="target_weight">Goal weight</string>
+    <string name="goal_weight_set">Set goal weight</string>
+    <string name="target_weight_change">Change</string>
+    <string name="goal_weight_field">Goal weight (kg)</string>
+    <string name="goal_weight_intro">Set a goal weight, and the app works out roughly when you will reach it.</string>
+    <string name="goal_weight_left">%1$s kg to go</string>
+    <string name="goal_weight_reached">You have reached your goal weight. Congratulations!</string>
+    <string name="goal_weight_eta">About %1$s to go, around %2$s</string>
+    <plurals name="goal_weight_weeks">
+        <item quantity="one">%d week</item>
+        <item quantity="other">%d weeks</item>
+    </plurals>
+    <plurals name="goal_weight_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <string name="goal_weight_by_weigh_ins">Counted on your weigh-ins of the last four weeks: %1$s kg per week.</string>
+    <string name="goal_weight_by_plan">Counted on your plan of %1$s kg per week, because you have not weighed in regularly lately.</string>
+    <string name="goal_weight_by_plan_away">Counted on your plan of %1$s kg per week. Your latest weigh-ins are not moving towards the goal weight.</string>
+    <string name="goal_weight_unknown">Weigh in for at least a week, or choose a weekly pace under Goal, and the app works out a time.</string>
+    <string name="goal_weight_unknown_away">Your latest weigh-ins are not moving towards the goal weight, and there is no weekly pace under Goal to count on.</string>
+    <string name="portion_size_g">Size of a portion (g)</string>
+    <string name="portion_size_ml">Size of a portion (ml)</string>
+    <string name="portion_size_help_g">The product has %1$s kcal per 100 g. Fill in what a portion weighs, and the calories and macros per portion are worked out.</string>
+    <string name="portion_size_help_ml">The product has %1$s kcal per 100 ml. Fill in how large a portion is, and the calories and macros per portion are worked out.</string>
+</resources>

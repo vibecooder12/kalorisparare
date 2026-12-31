@@ -1,5 +1,9 @@
 package com.kalorisparare.app.ui.weight
 
+import com.kalorisparare.app.domain.GoalCalculator
+import com.kalorisparare.app.domain.GoalMode
+import com.kalorisparare.app.domain.projectGoalWeight
+import com.kalorisparare.app.domain.WeightProjection
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -58,13 +62,25 @@ fun changeOverDays(entries: List<WeightEntry>, today: LocalDate, days: Long = 30
 /**
  * @property entries every weight, oldest first, or null until they have been read.
  * @property suggestion the goal that the app suggests now, when that is another than the goal in force.
+ * @property goalKg the weight the user wants to reach, if they have set one.
+ * @property plannedWeeklyKg the weekly change that the calorie goal is made for, or null when the goal is typed in.
  */
 data class WeightState(
     val today: LocalDate,
     val entries: List<WeightEntry>? = null,
     val period: WeightPeriod = WeightPeriod.QUARTER,
     val suggestion: SuggestedGoal? = null,
+    val goalKg: Double? = null,
+    val plannedWeeklyKg: Double? = null,
 ) {
+    /** When the goal weight is reached. Null without a goal weight or without any weight. */
+    val projection: WeightProjection?
+        get() {
+            val goal = goalKg ?: return null
+            val weights = entries?.takeIf { it.isNotEmpty() } ?: return null
+            return projectGoalWeight(weights, goal, plannedWeeklyKg, today)
+        }
+
     val latest: WeightEntry? get() = entries?.lastOrNull()
     val sinceStart: Double? get() = entries?.let(::changeSinceStart)
     val lastThirtyDays: Double? get() = entries?.let { changeOverDays(it, today) }
@@ -93,6 +109,7 @@ class WeightViewModel(
     private val repository: Repository,
     private val now: () -> LocalDate,
     declined: Flow<Int?> = flowOf(null),
+    goalWeight: Flow<Double?> = flowOf(null),
 ) : ViewModel() {
     private val today = MutableStateFlow(now())
     private val period = MutableStateFlow(
@@ -100,10 +117,19 @@ class WeightViewModel(
     )
 
     val state: StateFlow<WeightState> =
-        combine(today, period, repository.weights, repository.suggestionToConfirm, declined) {
-                today, period, weights, suggestion, declined ->
+        combine(
+            combine(today, period, repository.weights, ::Triple),
+            repository.suggestionToConfirm, declined, goalWeight, repository.settings,
+        ) { (today, period, weights), suggestion, declined, goalKg, settings ->
+            // The pace the calorie goal is made for: what the suggestion gives, which is less than what was asked
+            // for when the goal was raised to the lowest one the app suggests.
+            val planned = if (settings.mode == GoalMode.SUGGESTED) {
+                GoalCalculator.suggest(settings, today)?.weeklyChangeKg ?: settings.weeklyChangeKg
+            } else {
+                null
+            }
             // A suggestion that the user has said no to in the goal form is not offered here either.
-            WeightState(today, weights, period, suggestion?.takeIf { it.kcal != declined })
+            WeightState(today, weights, period, suggestion?.takeIf { it.kcal != declined }, goalKg, planned)
         }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeightState(today.value, period = period.value))
 

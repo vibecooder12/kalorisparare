@@ -88,6 +88,29 @@ class FoodSearchTest {
         assertNull(lookUp(""""nutriments":{}""").kcalPer100)
     }
 
+    @Test fun `a serving told only in words, or calories told only per serving, are counted`() {
+        fun lookUp(fields: String) = runBlocking {
+            OpenFoodFacts { HttpResult(200, """{"status":1,"product":{"product_name":"X",$fields}}""") }.product("1")!!
+        }
+        // The size of a serving in words, without the number.
+        assertEquals(60.0, lookUp(""""serving_size":"2 skivor (60 g)","nutriments":{"energy-kcal_100g":266}""").servingAmount)
+        assertEquals(30.0, lookUp(""""serving_size":"30g","nutriments":{}""").servingAmount)
+        assertEquals(200.0, lookUp(""""quantity":"1 l","serving_size":"1 glas (2 dl)","nutriments":{}""").servingAmount)
+        // A solid food measured by volume has no weight to go by.
+        assertNull(lookUp(""""quantity":"500 g","serving_size":"1 dl","nutriments":{}""").servingAmount)
+        // The number wins over the words.
+        assertEquals(36.0, lookUp(""""serving_quantity":36,"serving_size":"1 skiva (40 g)","nutriments":{}""").servingAmount)
+
+        // Energy and macros only per serving: counted to 100 g with the serving's size.
+        val bar = lookUp(""""serving_quantity":50,"nutriments":{"energy-kcal_serving":210,"proteins_serving":10,"fat_serving":6.5}""")
+        assertEquals(420, bar.kcalPer100)
+        assertEquals(UnitMacros(protein = 20.0, fat = 13.0), bar.macrosPer100)
+        assertEquals(418, lookUp(""""serving_size":"50 g","nutriments":{"energy-kj_serving":874}""").kcalPer100)
+        assertNull(lookUp(""""nutriments":{"energy-kcal_serving":210}""").kcalPer100)
+        // Energy without a unit in its name is in kJ.
+        assertEquals(100, lookUp(""""nutriments":{"energy_100g":418.4}""").kcalPer100)
+    }
+
     @Test fun `unknown products and failures are told apart`() {
         runBlocking { assertNull(OpenFoodFacts { HttpResult(404, "") }.product("7300000000000")) }
         assertThrows(IOException::class.java) {

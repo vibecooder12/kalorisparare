@@ -1,5 +1,6 @@
 package com.kalorisparare.app.data
 
+import androidx.datastore.preferences.core.doublePreferencesKey
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -26,7 +27,7 @@ private val Context.appSettingsFile: DataStore<Preferences> by preferencesDataSt
 )
 
 /**
- * The settings of the app itself: the theme, the macro goal and the developer's fever switch. They are kept in the file `app_settings`, apart from
+ * The settings of the app itself: the theme, the macro goal, the goal weight and the developer's fever switch. They are kept in the file `app_settings`, apart from
  * the goal in `goal_settings`. Keep the file's name and the keys in it between versions.
  */
 class AppSettings(private val file: DataStore<Preferences>) {
@@ -53,6 +54,16 @@ class AppSettings(private val file: DataStore<Preferences>) {
 
     /** The developer's switch that makes today a fever day. Off until it is turned on. */
     val feverTest: Flow<Boolean> = stored.map { it[feverTestKey] ?: false }.distinctUntilChanged()
+
+    private val goalWeightKey = doublePreferencesKey("goal_weight_kg")
+
+    /** The weight the user wants to reach, in kg, or null when they have not set one. */
+    val goalWeight: Flow<Double?> = stored.map { it[goalWeightKey] }.distinctUntilChanged()
+
+    /** Stores the goal weight, or removes it with null. @throws IOException if it can't be stored. */
+    suspend fun setGoalWeight(kg: Double?) {
+        file.edit { if (kg == null) it.remove(goalWeightKey) else it[goalWeightKey] = kg }
+    }
 
     /** @throws IOException if the choice can't be stored. */
     suspend fun setMacroPreset(preset: MacroPreset) {

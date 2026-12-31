@@ -1,5 +1,6 @@
 package com.kalorisparare.app.ui.day
 
+import com.kalorisparare.app.ui.common.neonBorder
 import com.kalorisparare.app.domain.MacroPreset
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
@@ -225,6 +226,7 @@ private fun SummaryCard(summary: DaySummary, onSetGoal: () -> Unit) {
 @Composable
 private fun Fever(bonus: Int) {
     Surface(
+        modifier = Modifier.neonBorder(),
         color = MaterialTheme.colorScheme.tertiaryContainer,
         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
         shape = MaterialTheme.shapes.medium,

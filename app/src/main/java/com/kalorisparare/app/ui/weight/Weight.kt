@@ -50,8 +50,10 @@ fun EntryProviderScope<NavKey>.weightEntries(shell: Shell) {
             onLog = { date -> navigator.open(LogWeight(date)) },
             onGoal = { navigator.open(GoalTab) },
             onSettings = { navigator.open(Settings) },
+            onGoalWeight = { navigator.open(GoalWeightForm) },
         )
     }
+    goalWeightEntries(shell)
     entry<LogWeight>(metadata = BottomSheetSceneStrategy.sheet()) { key ->
         LogWeightContent(
             key = key,
@@ -76,10 +78,11 @@ fun WeightTabContent(
     onLog: (LocalDate?) -> Unit,
     onGoal: () -> Unit,
     onSettings: () -> Unit,
+    onGoalWeight: () -> Unit = {},
 ) {
     val repository = container.repository
     val declined = StoredDecline.of(LocalContext.current)
-    val viewModel = viewModel { WeightViewModel(createSavedStateHandle(), repository, container.today, declined.changes) }
+    val viewModel = viewModel { WeightViewModel(createSavedStateHandle(), repository, container.today, declined.changes, container.settings.goalWeight) }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     // The app may have been left open past midnight.
@@ -107,6 +110,7 @@ fun WeightTabContent(
         onPeriod = viewModel::show,
         onGoal = onGoal,
         onSettings = onSettings,
+        onGoalWeight = onGoalWeight,
     )
 }
 

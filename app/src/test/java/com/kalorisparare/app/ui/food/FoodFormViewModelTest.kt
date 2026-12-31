@@ -139,9 +139,9 @@ class FoodFormViewModelTest {
         val draft = viewModel.ready().draft!!
         assertEquals(listOf("LingonGrova", "266", "36"), listOf(draft.name, draft.kcal, draft.amount))
 
-        // Calories per 100 g would be wrong per portion, so they are not carried over, and come back with the unit.
+        // Per portion, the calories are counted from the serving that the database tells: 36 g of 266 kcal per 100 g.
         viewModel.setUnit(FoodUnit.PORTION)
-        assertEquals(listOf("", "1"), viewModel.state.value.draft!!.run { listOf(kcal, amount) })
+        assertEquals(listOf("96", "1", "36"), viewModel.state.value.draft!!.run { listOf(kcal, amount, portionSize) })
         viewModel.setUnit(FoodUnit.GRAM)
         assertEquals(listOf("266", "100"), viewModel.state.value.draft!!.run { listOf(kcal, amount) })
 
@@ -150,6 +150,40 @@ class FoodFormViewModelTest {
         viewModel.state.await { it.result != null }
         assertEquals(266, diary.dao.foodEntries.single().kcal)
         assertEquals("7311071330525", diary.dao.savedFoodRows.single().barcode)
+    }
+
+    @Test fun `a portion's calories and macros are counted from the product's figures per 100 and the portion's size`() = runBlocking {
+        // The database tells neither the calories of a portion nor its size.
+        val prefill = FoodPrefill("Musli", 380, FoodUnit.GRAM, macros = UnitMacros(10.0, 60.0, 8.5))
+        val viewModel = viewModel(new.copy(prefill = prefill))
+        viewModel.ready()
+        viewModel.setUnit(FoodUnit.PORTION)
+        assertTrue(viewModel.state.value.countsPortion)
+        assertEquals(listOf("", "", "", ""), viewModel.state.value.draft!!.run { listOf(kcal, protein, carbs, fat) })
+        assertFalse(viewModel.state.value.canSave)
+
+        // The package says that a portion is 45 g.
+        viewModel.setPortionSize("45")
+        assertEquals(listOf("171", "4,5", "27", "3,8"), viewModel.state.value.draft!!.run { listOf(kcal, protein, carbs, fat) })
+        viewModel.setPortionSize("0")
+        assertFalse(viewModel.state.value.canSave)
+        viewModel.setPortionSize("60,5")
+        assertEquals("230", viewModel.state.value.draft!!.kcal)
+
+        // The size is remembered over a change of unit, and two portions are twice as much.
+        viewModel.setUnit(FoodUnit.GRAM)
+        assertEquals("380", viewModel.state.value.draft!!.kcal)
+        viewModel.setUnit(FoodUnit.PORTION)
+        assertEquals("230", viewModel.state.value.draft!!.kcal)
+        viewModel.setAmount("2")
+        viewModel.save()
+        viewModel.state.await { it.result != null }
+        val entry = diary.dao.foodEntries.single()
+        assertEquals(listOf(FoodUnit.PORTION, 230, 460), listOf(entry.unit, entry.unitKcal, entry.kcal))
+        assertEquals(12.2, entry.macros!!.protein, 0.001)
+
+        // A food typed by hand has nothing to count from.
+        assertFalse(viewModel().ready().countsPortion)
     }
 
     @Test fun `macros come with a product, are stored with the entry and the saved food, and follow the unit`() = runBlocking {

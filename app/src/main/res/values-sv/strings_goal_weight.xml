@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="target_weight">Målvikt</string>
+    <string name="goal_weight_set">Ange målvikt</string>
+    <string name="target_weight_change">Ändra</string>
+    <string name="goal_weight_field">Målvikt (kg)</string>
+    <string name="goal_weight_intro">Ange en målvikt, så räknar appen ut ungefär när du når den.</string>
+    <string name="goal_weight_left">%1$s kg kvar</string>
+    <string name="goal_weight_reached">Du har nått din målvikt. Grattis!</string>
+    <string name="goal_weight_eta">Ungefär %1$s kvar, runt %2$s</string>
+    <plurals name="goal_weight_weeks">
+        <item quantity="one">%d vecka</item>
+        <item quantity="other">%d veckor</item>
+    </plurals>
+    <plurals name="goal_weight_days">
+        <item quantity="one">%d dag</item>
+        <item quantity="other">%d dagar</item>
+    </plurals>
+    <string name="goal_weight_by_weigh_ins">Räknat på dina invägningar de senaste fyra veckorna: %1$s kg per vecka.</string>
+    <string name="goal_weight_by_plan">Räknat på din plan om %1$s kg per vecka, eftersom du inte har vägt dig regelbundet den senaste tiden.</string>
+    <string name="goal_weight_by_plan_away">Räknat på din plan om %1$s kg per vecka. Dina senaste invägningar går inte mot målvikten.</string>
+    <string name="goal_weight_unknown">Väg dig under minst en vecka, eller välj en veckotakt under Mål, så räknar appen ut en tid.</string>
+    <string name="goal_weight_unknown_away">Dina senaste invägningar går inte mot målvikten, och det finns ingen veckotakt under Mål att räkna på.</string>
+    <string name="portion_size_g">Portionens storlek (g)</string>
+    <string name="portion_size_ml">Portionens storlek (ml)</string>
+    <string name="portion_size_help_g">Varan har %1$s kcal per 100 g. Fyll i vad en portion väger, så räknas kalorier och makron per portion ut.</string>
+    <string name="portion_size_help_ml">Varan har %1$s kcal per 100 ml. Fyll i hur stor en portion är, så räknas kalorier och makron per portion ut.</string>
+</resources>

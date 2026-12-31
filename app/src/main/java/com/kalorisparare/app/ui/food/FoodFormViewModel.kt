@@ -1,5 +1,6 @@
 package com.kalorisparare.app.ui.food
 
+import kotlin.math.roundToInt
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -41,6 +42,8 @@ data class FoodDraft(
     val protein: String = "",
     val carbs: String = "",
     val fat: String = "",
+    /** How many grams or ml one portion is, for counting a product's calories per 100 to a portion. */
+    val portionSize: String = "",
 )
 
 /** How the food form ended. */
@@ -72,6 +75,18 @@ data class FoodFormState(
     /** The typed amount, or null if it can't be used. */
     val amountValue: Double?
         get() = draft?.run { amount.toDecimalOrNull()?.takeIf { it > 0 && it <= unit.maxAmount } }
+
+    /**
+     * True when the form can count the calories of a portion itself: the food came from a database with its
+     * calories per 100 g or ml, and the user logs it in portions. All that is needed is the size of a portion.
+     */
+    val countsPortion: Boolean
+        get() = draft?.unit == FoodUnit.PORTION && prefill?.unitKcal != null && prefill.unit != FoodUnit.PORTION
+
+    /** The typed size of a portion in g or ml, or null if it is empty or can't be used. */
+    val portionSizeValue: Double? get() = draft?.portionSize?.toPortionSize()
+
+    val portionSizeOk: Boolean get() = draft?.portionSize.isNullOrBlank() || portionSizeValue != null
 
     val total: Int?
         get() {
@@ -114,8 +129,11 @@ data class FoodFormState(
             return savedFoods.filter { it != match && it.name.contains(name, ignoreCase = true) }.take(VISIBLE_SAVED_FOODS)
         }
 
-    val canSave: Boolean get() = draft?.name?.isNotBlank() == true && totalOk && proteinOk && carbsOk && fatOk
+    val canSave: Boolean
+        get() = draft?.name?.isNotBlank() == true && totalOk && proteinOk && carbsOk && fatOk && portionSizeOk
 }
+
+private fun String.toPortionSize(): Double? = toDecimalOrNull()?.takeIf { it > 0 && it <= FoodUnit.GRAM.maxAmount }
 
 /**
  * The food form. What is typed is kept through rotation and through Android putting the app away.
@@ -187,6 +205,26 @@ class FoodFormViewModel(
     fun setMeal(meal: Meal) = edit { it.copy(meal = meal) }
     fun setRemember(remember: Boolean) = edit { it.copy(remember = remember) }
 
+    /** The size of a portion. With it, the calories and macros of a portion are counted from those per 100. */
+    fun setPortionSize(size: String) = edit { draft ->
+        val changed = draft.copy(portionSize = size)
+        val value = size.toPortionSize()
+        if (value != null && copy(draft = changed).countsPortion) perPortion(changed, prefill!!, value) else changed
+    }
+
+    /** [draft] with what one portion of [size] g or ml holds, counted from the database's figures per 100. */
+    private fun perPortion(draft: FoodDraft, prefill: FoodPrefill, size: Double): FoodDraft {
+        // To one decimal, like the figures on a package.
+        fun scaled(per100: Double?) =
+            grams(per100?.let { ((it * size / 10).roundToInt() / 10.0).coerceAtMost(FoodUnit.PORTION.maxMacroGrams()) })
+        return draft.copy(
+            kcal = (prefill.unitKcal!! * size / 100).roundToInt().toString(),
+            protein = scaled(prefill.macros?.protein),
+            carbs = scaled(prefill.macros?.carbs),
+            fat = scaled(prefill.macros?.fat),
+        )
+    }
+
     fun setUnit(unit: FoodUnit) = edit { draft ->
         val sameBasis = draft.unit.basis == unit.basis
         draft.copy(
@@ -208,6 +246,15 @@ class FoodFormViewModel(
             if (!sameBasis && prefill?.macros != null) {
                 val macros = prefill.macros.takeIf { unit.basis == prefill.unit.basis }
                 changed.copy(protein = grams(macros?.protein), carbs = grams(macros?.carbs), fat = grams(macros?.fat))
+            } else {
+                changed
+            }
+        }.let { changed ->
+            // In portions, a product's calories per 100 are counted to one portion when its size is known: typed
+            // before, or told by the database.
+            val size = changed.portionSize.toPortionSize() ?: prefill?.servingAmount
+            if (!sameBasis && size != null && copy(draft = changed).countsPortion) {
+                perPortion(changed.copy(portionSize = size.short(locale)), prefill!!, size)
             } else {
                 changed
             }

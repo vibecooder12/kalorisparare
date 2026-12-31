@@ -57,6 +57,7 @@ fun WeightScreen(
     onPeriod: (WeightPeriod) -> Unit,
     onGoal: () -> Unit,
     onSettings: () -> Unit,
+    onGoalWeight: () -> Unit = {},
 ) {
     val locale = appLocale()
     Column(Modifier.fillMaxSize()) {
@@ -75,6 +76,7 @@ fun WeightScreen(
                 item { NewSuggestion(suggestion.kcal.grouped(locale), onGoal) }
             }
             item { Latest(state, latest, locale, onLog) }
+            item { GoalWeightCard(state, locale, onGoalWeight) }
             item { Periods(state.period, onPeriod) }
             item {
                 val charted = state.charted
