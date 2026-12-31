@@ -42,6 +42,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.kalorisparare.app.R
+import com.kalorisparare.app.domain.Counting
+import com.kalorisparare.app.ui.counted
 import com.kalorisparare.app.data.FoodEntry
 import com.kalorisparare.app.ui.appLocale
 import com.kalorisparare.app.ui.food.label
@@ -65,7 +67,14 @@ private class Part(val name: String, val share: Int, val figure: String, val col
  * grams to aim for. Without either, the macros are shown without a goal.
  */
 @Composable
-fun SplitCard(food: List<FoodEntry>, preset: MacroPreset?, budget: Int?, modifier: Modifier = Modifier) {
+fun SplitCard(
+    food: List<FoodEntry>,
+    preset: MacroPreset?,
+    budget: Int?,
+    modifier: Modifier = Modifier,
+    counting: Counting = Counting.CALORIES,
+) {
+    val points = counting == Counting.POINTS
     if (food.isEmpty()) return
     var byMacros by rememberSaveable { mutableStateOf(false) }
     val locale = appLocale()
@@ -77,7 +86,7 @@ fun SplitCard(food: List<FoodEntry>, preset: MacroPreset?, budget: Int?, modifie
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                stringResource(R.string.split_title),
+                stringResource(if (points) R.string.split_title_points else R.string.split_title),
                 Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleMedium,
             )
@@ -108,9 +117,14 @@ fun SplitCard(food: List<FoodEntry>, preset: MacroPreset?, budget: Int?, modifie
                             val aim = stringResource(R.string.grams_short, it[index].roundToInt().grouped(locale))
                             stringResource(R.string.split_macro_of_goal, eaten, aim)
                         } ?: eaten
-                        Part(stringResource(names[index]), kcal[index], "$grams · " + stringResource(R.string.percent, shares[index]), colors[index])
+                        // In points the macros are followed by their shares alone.
+                        val share = stringResource(R.string.percent, shares[index])
+                        Part(stringResource(names[index]), kcal[index], if (points) share else "$grams · $share", colors[index])
                     }
-                    Split(parts, kcal.sum().grouped(locale), stringResource(R.string.split_macros_description))
+                    Split(
+                        parts, if (points) null else kcal.sum().grouped(locale), stringResource(R.string.split_center_kcal),
+                        stringResource(R.string.split_macros_description),
+                    )
                     if (split.without > 0) {
                         Text(
                             pluralStringResource(R.plurals.split_macros_missing, split.without, split.without),
@@ -125,13 +139,17 @@ fun SplitCard(food: List<FoodEntry>, preset: MacroPreset?, budget: Int?, modifie
                     )
                 }
             } else {
-                val split = mealSplit(food)
+                val split = if (points) mealPointSplit(food) else mealSplit(food)
                 val shares = percents(split.map { it.second })
                 val parts = split.mapIndexed { index, (meal, kcal) ->
-                    val figure = stringResource(R.string.kcal_value, kcal.grouped(locale))
+                    val figure = kcal.counted(counting)
                     Part(stringResource(meal.label), kcal, "$figure · " + stringResource(R.string.percent, shares[index]), colors[index])
                 }
-                Split(parts, split.sumOf { it.second }.grouped(locale), stringResource(R.string.split_meals_description))
+                Split(
+                    parts, split.sumOf { it.second }.grouped(locale),
+                    stringResource(if (points) R.string.split_center_points else R.string.split_center_kcal),
+                    stringResource(if (points) R.string.split_meals_description_points else R.string.split_meals_description),
+                )
             }
         }
     }
@@ -150,17 +168,17 @@ private fun MacroGoalLine(preset: MacroPreset) {
 
 /** The ring and, beside it, each part with its name and figures. Under each other when there is no room beside. */
 @Composable
-private fun Split(parts: List<Part>, total: String, description: String) {
+private fun Split(parts: List<Part>, total: String?, unit: String, description: String) {
     BoxWithConstraints {
         val beside = maxWidth / LocalDensity.current.fontScale >= 280.dp && LocalDensity.current.fontScale <= 1.5f
         if (beside) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Ring(parts, total, description)
+                Ring(parts, total, unit, description)
                 Legend(parts, Modifier.weight(1f))
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Ring(parts, total, description)
+                Ring(parts, total, unit, description)
                 Legend(parts, Modifier.fillMaxWidth())
             }
         }
@@ -168,7 +186,7 @@ private fun Split(parts: List<Part>, total: String, description: String) {
 }
 
 @Composable
-private fun Ring(parts: List<Part>, total: String, description: String) {
+private fun Ring(parts: List<Part>, total: String?, unit: String, description: String) {
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
     // The ring grows with the text size, so that the figure in its middle still fits inside it.
     val diameter = 120.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.7f)
@@ -198,10 +216,10 @@ private fun Ring(parts: List<Part>, total: String, description: String) {
             }
         }
         // The description of the ring says what this is; the legend has the figures.
-        Column(Modifier.clearAndSetSemantics {}, horizontalAlignment = Alignment.CenterHorizontally) {
+        if (total != null) Column(Modifier.clearAndSetSemantics {}, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(total, style = MaterialTheme.typography.titleLarge, maxLines = 1)
             Text(
-                stringResource(R.string.split_center_kcal),
+                unit,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -174,4 +174,27 @@ class FoodSearchTest {
         }
         assertFalse(service.search("marmite").single().soldInSweden)
     }
+
+    @Test fun `packaged products go on top only when they answer the search better`() {
+        fun named(vararg names: String) = names.map { com.kalorisparare.app.data.Product(it, 100) }
+        fun state(query: String, foods: List<com.kalorisparare.app.data.Product>, products: List<com.kalorisparare.app.data.Product>?) =
+            com.kalorisparare.app.ui.search.SearchState(
+                query = query,
+                foods = foods,
+                online = products?.let { com.kalorisparare.app.ui.search.OnlineSearch.Done(it) }
+                    ?: com.kalorisparare.app.ui.search.OnlineSearch.NotStarted,
+            )
+        val skyr = named("Skyr vanilj, Arla", "Skyr naturell, Lidl", "Skyr blåbär")
+        // One bundled food against three products that begin with the word.
+        assertTrue(state("skyr", named("Skyr naturell"), skyr).productsFirst)
+        // Nothing bundled at all.
+        assertTrue(state("skyr vanilj", emptyList(), skyr).productsFirst)
+        // Equally good: the bundled foods stay on top.
+        assertFalse(state("skyr", named("Skyr a", "Skyr b", "Skyr c"), skyr).productsFirst)
+        // Products that only hold the word inside another one are no better.
+        assertFalse(state("ris", named("Ris kokt"), named("Grisfilé", "Krispbröd")).productsFirst)
+        // Not searched yet, or nothing found.
+        assertFalse(state("skyr", emptyList(), null).productsFirst)
+        assertFalse(state("skyr", emptyList(), emptyList()).productsFirst)
+    }
 }

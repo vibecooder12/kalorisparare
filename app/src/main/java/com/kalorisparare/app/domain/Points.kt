@@ -52,6 +52,17 @@ object Points {
         else -> raw(kcal.toDouble(), macros?.saturatedFat ?: 0.0, macros?.sugar ?: 0.0, macros?.protein ?: 0.0, macros?.fiber ?: 0.0)
     }
 
+    /**
+     * The points a week that may be used on days that go over, for someone with [dailyBudget] points a day.
+     * WeightWatchers gives such points too, from 14 a week and more to those with larger budgets; how many is not
+     * published, so this share of the daily budget is the app's own estimate.
+     */
+    fun weekly(dailyBudget: Int): Int = (dailyBudget * WEEKLY_SHARE).roundToInt().coerceIn(MINIMUM_WEEKLY, MAXIMUM_WEEKLY)
+
+    private const val WEEKLY_SHARE = 0.6
+    const val MINIMUM_WEEKLY = 14
+    const val MAXIMUM_WEEKLY = 42
+
     /** Calories that are not food, such as exercise or a fever day's bonus, as points. */
     fun fromKcal(kcal: Int): Int = (kcal / KCAL_PER_POINT).roundToInt()
 
@@ -68,3 +79,24 @@ fun DaySummary.inPoints(eatenPoints: Int) = copy(
     counting = Counting.POINTS,
     budgetKcal = budget,
 )
+
+/**
+ * The week's extra points: what a day eats beyond its own budget is taken from them.
+ *
+ * @property allowance what the week starts with.
+ * @property used what the days of the week have gone over by, together.
+ */
+data class WeeklyPoints(val allowance: Int, val used: Int) {
+    /** Negative when the week's points are used up and more. */
+    val left: Int get() = allowance - used
+}
+
+/**
+ * The weekly points of the week that [days] are, as they stand for [day], one of them. The allowance follows that
+ * day's budget. Null when the day is not counted in points or has no goal.
+ */
+fun weeklyPoints(days: List<DaySummary>, day: DaySummary): WeeklyPoints? {
+    val goal = day.goal ?: return null
+    if (day.counting != Counting.POINTS) return null
+    return WeeklyPoints(Points.weekly(goal), days.sumOf { maxOf(0, -(it.remaining ?: 0)) })
+}

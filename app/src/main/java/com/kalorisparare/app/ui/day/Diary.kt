@@ -60,7 +60,13 @@ fun EntryProviderScope<NavKey>.diaryEntries(shell: Shell) {
         val locale = appLocale()
         val wentOver = remaining?.takeIf { it < 0 }?.let { 
             val points = state.content?.summary?.counting == Counting.POINTS
-            stringResource(if (points) R.string.went_over_goal_points else R.string.went_over_goal, (-it).grouped(locale))
+            val weekly = state.content?.weekly
+            when {
+                weekly != null && weekly.left >= 0 -> stringResource(R.string.went_into_weekly_points, weekly.left.grouped(locale))
+                weekly != null -> stringResource(R.string.over_weekly_points, (-weekly.left).grouped(locale))
+                points -> stringResource(R.string.went_over_goal_points, (-it).grouped(locale))
+                else -> stringResource(R.string.went_over_goal, (-it).grouped(locale))
+            }
         }
         var seen by remember { mutableStateOf<Pair<LocalDate, Int>?>(null) }
         LaunchedEffect(state.date, remaining) {

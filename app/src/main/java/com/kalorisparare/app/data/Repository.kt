@@ -27,7 +27,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import com.kalorisparare.app.domain.WeeklyPoints
+import com.kalorisparare.app.domain.weeklyPoints
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 
 /** How many activities [Repository.recentExercises] offers at most. */
 private const val RECENT_EXERCISES = 8
@@ -104,6 +108,15 @@ class Repository(
                 days.map { it.inPoints(points[it.date] ?: 0) }
             }
         }
+    }
+
+    /**
+     * The weekly points of the week of [date], Monday to Sunday. Null when the user counts in calories, or has no
+     * goal on that day.
+     */
+    fun weeklyPoints(date: LocalDate): Flow<WeeklyPoints?> {
+        val monday = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        return summaries(monday, monday.plusDays(6)).map { days -> weeklyPoints(days, days.first { it.date == date }) }
     }
 
     private fun calorieSummaries(from: LocalDate, to: LocalDate): Flow<List<DaySummary>> {

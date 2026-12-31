@@ -356,6 +356,7 @@ private fun PointsBudget(goalKcal: Int) {
                 stringResource(R.string.points_per_day, Points.budget(goalKcal).grouped(locale)),
                 style = MaterialTheme.typography.headlineMedium,
             )
+            Text(stringResource(R.string.weekly_points_extra, Points.weekly(Points.budget(goalKcal)).grouped(locale)))
             Text(
                 stringResource(
                     R.string.points_budget_help,

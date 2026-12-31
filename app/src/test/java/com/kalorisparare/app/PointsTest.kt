@@ -12,6 +12,7 @@ import com.kalorisparare.app.domain.GoalMode
 import com.kalorisparare.app.domain.GoalSettings
 import com.kalorisparare.app.domain.Points
 import com.kalorisparare.app.domain.RecipeWithIngredients
+import com.kalorisparare.app.ui.day.mealPointSplit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -127,6 +128,37 @@ class PointsTest {
         assertEquals(Counting.POINTS, points.counting)
         // What is counted from calories, such as the macro goal, still has them.
         assertEquals(2000, points.calorieBudget)
+    }
+
+    @Test fun theWeeklyPointsFollowTheDailyBudgetWithinTheirLimits() {
+        assertEquals(14, Points.weekly(23))
+        assertEquals(30, Points.weekly(50))
+        assertEquals(42, Points.weekly(90))
+    }
+
+    @Test fun whatADayGoesOverByIsTakenFromTheWeeksPoints() = runTest {
+        val diary = TestDiary(LocalDate.of(2026, 6, 17)) // a Wednesday
+        val wednesday = diary.day
+        diary.counting = Counting.POINTS
+        diary.repository.saveGoal(GoalSettings(mode = GoalMode.MANUAL, manualKcal = 2000), 2000, wednesday.minusDays(10))
+        // 2,000 kcal of plain food are 61 points: 11 over the budget of 50.
+        diary.repository.logFood(entry(2000).copy(date = wednesday.minusDays(1)), remember = false, barcode = null)
+        diary.repository.logFood(entry(300).copy(date = wednesday), remember = false, barcode = null)
+        // Last week does not count, and neither does a day that stayed within its budget.
+        diary.repository.logFood(entry(3000).copy(date = wednesday.minusDays(3)), remember = false, barcode = null)
+
+        val weekly = diary.repository.weeklyPoints(wednesday).first()!!
+        assertEquals(30, weekly.allowance)
+        assertEquals(11, weekly.used)
+        assertEquals(19, weekly.left)
+
+        diary.counting = Counting.CALORIES
+        assertNull(diary.repository.weeklyPoints(wednesday).first())
+    }
+
+    @Test fun thePieChartOfMealsIsInPoints() {
+        val food = listOf(entry(300), entry(144, sugar = 40.0).copy(meal = Meal.DINNER), entry(600, zero = true).copy(meal = Meal.DINNER))
+        assertEquals(listOf(Meal.BREAKFAST to 0, Meal.LUNCH to 9, Meal.DINNER to 12, Meal.SNACK to 0), mealPointSplit(food))
     }
 
     @Test fun theBundledListMarksPlainFoodsAsFreeAndPreparedOnesNot() = runTest {

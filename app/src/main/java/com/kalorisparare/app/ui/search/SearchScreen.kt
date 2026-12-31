@@ -43,6 +43,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.kalorisparare.app.R
 import com.kalorisparare.app.data.Product
+import com.kalorisparare.app.domain.FoodUnit
+import com.kalorisparare.app.domain.Points
+import kotlin.math.roundToInt
 import androidx.compose.material3.FilterChip
 import androidx.compose.ui.platform.testTag
 import com.kalorisparare.app.ui.appLocale
@@ -51,8 +54,6 @@ import com.kalorisparare.app.ui.food.Lookup
 import com.kalorisparare.app.ui.food.LookupFailed
 import com.kalorisparare.app.ui.food.kcalText
 import com.kalorisparare.app.ui.grouped
-
-private const val FOODS_BEFORE_PRODUCTS = 5
 
 /**
  * @param onSubmit the search key was pressed, or one of the buttons that do the same.
@@ -131,23 +132,35 @@ fun SearchScreen(
                 item { Text(stringResource(R.string.search_intro), Modifier.padding(vertical = 16.dp)) }
             } else {
                 val foods = if (zeroOnly) state.foods.filter { it.zeroPoint } else state.foods
-                item { SectionTitle(stringResource(R.string.section_swedish_foods)) }
-                if (foods.isEmpty()) item { Message(stringResource(if (zeroOnly) R.string.no_zero_point_foods else R.string.no_foods)) }
-                val shown = if (showAllFoods) foods else foods.take(FOODS_BEFORE_PRODUCTS)
-                items(shown) { ProductRow(it, points) { onPick(it) } }
-                if (foods.size > shown.size) {
-                    item {
-                        TextButton(onClick = { showAllFoods = true }) {
-                            Text(stringResource(R.string.show_more, foods.size))
+                fun foodSection() {
+                    item { SectionTitle(stringResource(R.string.section_swedish_foods)) }
+                    if (foods.isEmpty()) item { Message(stringResource(if (zeroOnly) R.string.no_zero_point_foods else R.string.no_foods)) }
+                    val shown = if (showAllFoods) foods else foods.take(SHOWN_FIRST)
+                    items(shown) { ProductRow(it, points) { onPick(it) } }
+                    if (foods.size > shown.size) {
+                        item {
+                            TextButton(onClick = { showAllFoods = true }) {
+                                Text(stringResource(R.string.show_more, foods.size))
+                            }
                         }
                     }
                 }
-                item { SectionTitle(stringResource(R.string.section_products)) }
-                // Packaged products do not say whether they are free, so none of them passes the filter.
-                if (zeroOnly) {
-                    item { Message(stringResource(R.string.zero_point_products)) }
+                fun productSection() {
+                    item { SectionTitle(stringResource(R.string.section_products)) }
+                    // Packaged products do not say whether they are free, so none of them passes the filter.
+                    if (zeroOnly) {
+                        item { Message(stringResource(R.string.zero_point_products)) }
+                    } else {
+                        onlineResults(state.online, points, onSearch = ::submit, onPick = onPick)
+                    }
+                }
+                // The packaged products go on top when they answer the search better than the bundled foods.
+                if (state.productsFirst && !zeroOnly) {
+                    productSection()
+                    foodSection()
                 } else {
-                    onlineResults(state.online, onSearch = ::submit, onPick = onPick)
+                    foodSection()
+                    productSection()
                 }
             }
             item {
@@ -162,7 +175,7 @@ fun SearchScreen(
     }
 }
 
-private fun LazyListScope.onlineResults(online: OnlineSearch, onSearch: () -> Unit, onPick: (Product) -> Unit) {
+private fun LazyListScope.onlineResults(online: OnlineSearch, points: Boolean, onSearch: () -> Unit, onPick: (Product) -> Unit) {
     when (online) {
         OnlineSearch.NotStarted -> item {
             Button(onClick = onSearch, Modifier.fillMaxWidth()) { Text(stringResource(R.string.search_products)) }
@@ -176,7 +189,7 @@ private fun LazyListScope.onlineResults(online: OnlineSearch, onSearch: () -> Un
         }
         is OnlineSearch.Done -> {
             if (online.products.isEmpty()) item { Message(stringResource(R.string.no_products)) }
-            items(online.products) { ProductRow(it) { onPick(it) } }
+            items(online.products) { ProductRow(it, points) { onPick(it) } }
         }
     }
 }
@@ -223,11 +236,23 @@ private fun ProductRow(product: Product, points: Boolean = false, onClick: () ->
         verticalArrangement = Arrangement.Center,
     ) {
         Text(product.name, style = MaterialTheme.typography.bodyLarge)
-        val kcal = product.kcalPer100?.let { stringResource(product.unit.kcalText, it.grouped(locale)) }
+        // In points mode a food is shown at what 100 g or ml of it costs, and a free one as free.
+        val kcal = product.kcalPer100?.let { kcal ->
+            when {
+                !points -> stringResource(product.unit.kcalText, kcal.grouped(locale))
+                product.zeroPoint -> stringResource(R.string.zero_point_food)
+                else -> {
+                    val cost = Points.raw(kcal, product.macrosPer100?.total(100.0, product.unit), false, null).roundToInt()
+                    stringResource(
+                        if (product.unit == FoodUnit.MILLILITER) R.string.points_per_100_ml_value else R.string.points_per_100_g_value,
+                        cost.grouped(locale),
+                    )
+                }
+            }
+        }
         val origin = if (product.soldInSweden) null else stringResource(R.string.not_sold_in_sweden)
-        val zero = if (points && product.zeroPoint) stringResource(R.string.zero_points) else null
         Text(
-            listOfNotNull(kcal, zero, origin).joinToString(" · "),
+            listOfNotNull(kcal, origin).joinToString(" · "),
             Modifier.padding(bottom = 8.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

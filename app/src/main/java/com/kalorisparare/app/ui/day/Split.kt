@@ -8,6 +8,10 @@ import com.kalorisparare.app.domain.Macros
 fun mealSplit(food: List<FoodEntry>): List<Pair<Meal, Int>> =
     Meal.entries.map { meal -> meal to food.filter { it.meal == meal }.sumOf { it.kcal } }
 
+/** The day's points per meal, as [mealSplit] gives the calories. */
+fun mealPointSplit(food: List<FoodEntry>): List<Pair<Meal, Int>> =
+    Meal.entries.map { meal -> meal to food.filter { it.meal == meal }.sumOf { it.points } }
+
 /**
  * The day's protein, carbohydrates and fat.
  *

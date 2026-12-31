@@ -60,6 +60,8 @@ import com.kalorisparare.app.data.Meal
 import com.kalorisparare.app.data.SavedFood
 import com.kalorisparare.app.domain.Counting
 import com.kalorisparare.app.domain.FoodUnit
+import com.kalorisparare.app.domain.Points
+import kotlin.math.roundToInt
 import androidx.compose.material3.Switch
 import com.kalorisparare.app.domain.MAX_ENTRY_KCAL
 import com.kalorisparare.app.ui.EntrySheet
@@ -148,7 +150,20 @@ fun FoodSheet(
                 suggestions.forEach { food ->
                     SavedFoodRow(
                         food = food,
-                        kcalText = stringResource(food.unit.kcalText, food.unitKcal.grouped(locale)),
+                        kcalText = if (counting == Counting.POINTS) {
+                            // What one portion, or 100 g or ml, of the saved food costs.
+                            val cost = Points.raw(food.unitKcal, food.unitMacros?.total(food.unit.basis, food.unit), food.zeroPoint, food.pointsPerKcal)
+                            stringResource(
+                                when (food.unit) {
+                                    FoodUnit.PORTION -> R.string.points_value
+                                    FoodUnit.GRAM -> R.string.points_per_100_g_value
+                                    FoodUnit.MILLILITER -> R.string.points_per_100_ml_value
+                                },
+                                cost.roundToInt().grouped(locale),
+                            )
+                        } else {
+                            stringResource(food.unit.kcalText, food.unitKcal.grouped(locale))
+                        },
                         onPick = { viewModel.pick(food) },
                         onDelete = { viewModel.forget(food) },
                     )

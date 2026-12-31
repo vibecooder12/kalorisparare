@@ -66,6 +66,7 @@ import com.kalorisparare.app.data.Meal
 import com.kalorisparare.app.domain.Counting
 import com.kalorisparare.app.domain.DaySummary
 import com.kalorisparare.app.domain.Points
+import com.kalorisparare.app.domain.WeeklyPoints
 import com.kalorisparare.app.ui.counted
 import com.kalorisparare.app.domain.FoodUnit
 import com.kalorisparare.app.ui.appLocale
@@ -119,8 +120,8 @@ fun DayScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 136.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { SummaryCard(day.summary, onSetGoal) }
-            if (day.food.isNotEmpty()) item(key = "split") { SplitCard(day.food, macroPreset, day.summary.calorieBudget) }
+            item { SummaryCard(day.summary, day.weekly, onSetGoal) }
+            if (day.food.isNotEmpty()) item(key = "split") { SplitCard(day.food, macroPreset, day.summary.calorieBudget, counting = day.summary.counting) }
             Meal.entries.forEach { meal ->
                 item(key = meal.name) {
                     FoodSection(meal, day.food.filter { it.meal == meal }, day.summary.counting, onEdit = onEditFood, onMove = onMoveFood)
@@ -203,7 +204,7 @@ fun longDate(date: LocalDate, locale: Locale): String {
 }
 
 @Composable
-private fun SummaryCard(summary: DaySummary, onSetGoal: () -> Unit) {
+private fun SummaryCard(summary: DaySummary, weekly: WeeklyPoints?, onSetGoal: () -> Unit) {
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -229,7 +230,24 @@ private fun SummaryCard(summary: DaySummary, onSetGoal: () -> Unit) {
                 }
                 if (summary.fever) Fever(summary.bonus, summary.counting)
                 val remaining = summary.remaining
-                if (remaining != null && remaining < 0) OverGoal(-remaining, summary.counting)
+                if (weekly != null) {
+                    Text(
+                        stringResource(
+                            R.string.weekly_points_left,
+                            maxOf(0, weekly.left).grouped(appLocale()), weekly.allowance.grouped(appLocale()),
+                        ),
+                        Modifier.testTag("weekly_points"),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+                when {
+                    remaining == null || remaining >= 0 -> {}
+                    // What the day goes over by comes out of the week's points for as long as they last.
+                    weekly != null && weekly.left >= 0 ->
+                        Text(stringResource(R.string.weekly_points_used_today, (-remaining).grouped(appLocale())), style = MaterialTheme.typography.bodyLarge)
+                    weekly != null -> OverGoal(-weekly.left, summary.counting, R.string.over_weekly_points)
+                    else -> OverGoal(-remaining, summary.counting)
+                }
                 if (summary.goal != null && summary.burned > 0 && !summary.exerciseAddsToBudget) {
                     Text(stringResource(R.string.exercise_not_added), style = MaterialTheme.typography.bodySmall)
                 }
@@ -264,7 +282,7 @@ private fun Fever(bonus: Int, counting: Counting) {
 
 /** The warning that more has been eaten than the day's goal allows: a sign and words, in the colours for a fault. */
 @Composable
-private fun OverGoal(over: Int, counting: Counting) {
+private fun OverGoal(over: Int, counting: Counting, @StringRes points: Int = R.string.over_goal_points) {
     Surface(
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -276,7 +294,7 @@ private fun OverGoal(over: Int, counting: Counting) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Default.Warning, contentDescription = null)
-            Text(stringResource(if (counting == Counting.POINTS) R.string.over_goal_points else R.string.over_goal, over.grouped(appLocale())), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(if (counting == Counting.POINTS) points else R.string.over_goal, over.grouped(appLocale())), style = MaterialTheme.typography.bodyLarge)
         }
     }
 }

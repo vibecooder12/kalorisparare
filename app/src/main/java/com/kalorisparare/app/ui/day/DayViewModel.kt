@@ -7,6 +7,7 @@ import com.kalorisparare.app.data.ExerciseEntry
 import com.kalorisparare.app.data.FoodEntry
 import com.kalorisparare.app.data.Repository
 import com.kalorisparare.app.domain.DaySummary
+import com.kalorisparare.app.domain.WeeklyPoints
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,6 +25,8 @@ data class DayContent(
     val summary: DaySummary,
     val food: List<FoodEntry>,
     val exercise: List<ExerciseEntry>,
+    /** The week's extra points in points mode, null otherwise. */
+    val weekly: WeeklyPoints? = null,
 )
 
 /**
@@ -62,7 +65,8 @@ class DayViewModel(
             repository.summaries(day.date, day.date),
             repository.foodOn(day.date),
             repository.exerciseOn(day.date),
-        ) { summaries, food, exercise -> day.copy(content = DayContent(summaries.single(), food, exercise)) }
+            repository.weeklyPoints(day.date),
+        ) { summaries, food, exercise, weekly -> day.copy(content = DayContent(summaries.single(), food, exercise, weekly)) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DayState(shown, today.value))
 
     /** Reads the clock again, when the app comes back to the front. */

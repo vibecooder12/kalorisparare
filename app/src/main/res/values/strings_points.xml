@@ -24,9 +24,18 @@
     <string name="zero_point_food">Zero-point food</string>
     <string name="zero_point_help">Costs no points: fruit, vegetables, potatoes, beans, eggs, fish, skinless chicken, lean meat, tofu, plain oats and plain fat-free yoghurt, with nothing added.</string>
     <string name="zero_point_only">Only zero-point foods</string>
-    <string name="zero_points">0\u00A0points</string>
     <string name="no_zero_point_foods">No zero-point foods match.</string>
     <string name="zero_point_products">Packaged products are not marked as zero-point foods. You can mark one yourself when you add it.</string>
     <string name="about_points_title">Points</string>
     <string name="about_points">Points mode counts in the manner of WeightWatchers: saturated fat and added sugar make a food cost more than its calories, protein and fibre less, and the foods on WeightWatchers\' ZeroPoint list of 2025 cost nothing. WeightWatchers does not publish its figures, so the food formula is one fitted to its app by others, and the daily budget is this app\'s own estimate from your calorie goal. The numbers can differ from WeightWatchers\' own. This app is not connected to WeightWatchers.</string>
+    <string name="weekly_points_left">Weekly points: %1$s left of %2$s</string>
+    <string name="weekly_points_used_today">Today uses %1$s of your weekly points.</string>
+    <string name="over_weekly_points">The day\'s budget and the weekly points are used up: %1$s\u00A0points over.</string>
+    <string name="went_into_weekly_points">You are now using weekly points: %1$s left this week</string>
+    <string name="weekly_points_extra">Plus %1$s weekly points, for the days that go over. They start again every Monday.</string>
+    <string name="split_title_points">The day\'s points</string>
+    <string name="split_center_points">points</string>
+    <string name="split_meals_description_points">Pie chart of the day\'s points per meal. The same figures are in the list beside it.</string>
+    <string name="points_per_100_g_value">%1$s\u00A0p/100 g</string>
+    <string name="points_per_100_ml_value">%1$s\u00A0p/100 ml</string>
 </resources>
