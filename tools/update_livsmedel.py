@@ -16,7 +16,7 @@ TARGET = pathlib.Path(__file__).resolve().parent.parent / "app/src/main/assets/l
 
 
 def get(url):
-    request = urllib.request.Request(url, headers={"User-Agent": "AndroidCalorieDiary/0.2"})
+    request = urllib.request.Request(url, headers={"User-Agent": "AndroidCalorieDiary/0.3"})
     for attempt in range(4):
         try:
             with urllib.request.urlopen(request, timeout=20) as response:

@@ -147,7 +147,7 @@ private fun httpGet(url: String): HttpResult {
     try {
         connection.connectTimeout = 10_000
         connection.readTimeout = 15_000
-        connection.setRequestProperty("User-Agent", "AndroidCalorieDiary/0.2")
+        connection.setRequestProperty("User-Agent", "AndroidCalorieDiary/0.3")
         val status = connection.responseCode
         val body = if (status == 200) connection.inputStream.bufferedReader().use { it.readText() } else ""
         return HttpResult(status, body)
