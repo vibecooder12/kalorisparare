@@ -1,5 +1,7 @@
 package com.kalorisparare.app.ui.settings
 
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,7 +42,12 @@ private val ThemeChoice.label: Int
     }
 
 @Composable
-fun SettingsScreen(state: SettingsState, onTheme: (ThemeChoice) -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(
+    state: SettingsState,
+    onTheme: (ThemeChoice) -> Unit,
+    onBack: () -> Unit,
+    onFeverTest: ((Boolean) -> Unit)? = null,
+) {
     Column(Modifier.fillMaxSize()) {
         BackHeader(stringResource(R.string.settings), onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -70,6 +77,28 @@ fun SettingsScreen(state: SettingsState, onTheme: (ThemeChoice) -> Unit, onBack:
                     Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
                     color = MaterialTheme.colorScheme.error,
                 )
+            }
+
+            if (onFeverTest != null) {
+                HorizontalDivider(Modifier.padding(top = 8.dp))
+                SectionTitle(R.string.developer)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .toggleable(state.feverTest, role = Role.Switch, onValueChange = onFeverTest)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 16.dp)) {
+                        Text(stringResource(R.string.fever_test), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(R.string.fever_test_help),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = state.feverTest, onCheckedChange = null)
+                }
             }
 
             HorizontalDivider(Modifier.padding(top = 8.dp))

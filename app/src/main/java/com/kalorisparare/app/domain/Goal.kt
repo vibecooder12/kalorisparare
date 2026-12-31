@@ -97,8 +97,13 @@ data class DaySummary(
     val burned: Int,
     val goal: Int?,
     val exerciseAddsToBudget: Boolean,
+    /** Calories on top of the goal on this day: [FEVER_BONUS_KCAL] on a fever day, else nothing. */
+    val bonus: Int = 0,
 ) {
-    val budget: Int? get() = goal?.let { if (exerciseAddsToBudget) it + burned else it }
+    val fever: Boolean get() = bonus > 0
+
+    /** What may be eaten on the day: the goal, a fever day's bonus, and the exercise when the user counts it. */
+    val budget: Int? get() = goal?.let { it + bonus + if (exerciseAddsToBudget) burned else 0 }
 
     /** Negative when over budget. */
     val remaining: Int? get() = budget?.let { it - eaten }

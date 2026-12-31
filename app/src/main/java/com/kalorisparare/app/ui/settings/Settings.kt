@@ -1,5 +1,7 @@
 package com.kalorisparare.app.ui.settings
 
+import androidx.compose.ui.platform.LocalContext
+import android.content.pm.ApplicationInfo
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -17,6 +19,13 @@ fun EntryProviderScope<NavKey>.settingsEntries(shell: Shell) {
         val settings = shell.container.settings
         val viewModel = viewModel { SettingsViewModel(settings) }
         val state by viewModel.state.collectAsStateWithLifecycle()
-        SettingsScreen(state, onTheme = viewModel::setTheme, onBack = shell.navigator::back)
+        // Only builds made for testing have the developer's part.
+        val developer = LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        SettingsScreen(
+            state,
+            onTheme = viewModel::setTheme,
+            onFeverTest = viewModel::setFeverTest.takeIf { developer },
+            onBack = shell.navigator::back,
+        )
     }
 }

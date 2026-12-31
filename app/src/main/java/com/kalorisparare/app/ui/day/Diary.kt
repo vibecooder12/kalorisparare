@@ -61,8 +61,10 @@ fun EntryProviderScope<NavKey>.diaryEntries(shell: Shell) {
             }
         }
 
+        val macroPreset by remember(container) { container.settings.macroPreset }.collectAsStateWithLifecycle(null)
         DayScreen(
             state = state,
+            macroPreset = macroPreset,
             onDate = viewModel::showDate,
             onMove = viewModel::move,
             onSetGoal = { navigator.open(GoalTab) },

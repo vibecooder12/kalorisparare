@@ -14,18 +14,24 @@ import kotlinx.coroutines.launch
 
 /**
  * @property theme the stored choice, or null until it has been read.
+ * @property feverTest the developer's switch that makes today a fever day.
  * @property failed true when the last choice could not be stored.
  */
-data class SettingsState(val theme: ThemeChoice? = null, val failed: Boolean = false)
+data class SettingsState(val theme: ThemeChoice? = null, val feverTest: Boolean = false, val failed: Boolean = false)
 
 class SettingsViewModel(private val settings: AppSettings) : ViewModel() {
     private val failed = MutableStateFlow(false)
 
-    val state: StateFlow<SettingsState> = combine(settings.theme, failed, ::SettingsState)
+    val state: StateFlow<SettingsState> = combine(settings.theme, settings.feverTest, failed, ::SettingsState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsState())
 
     /** Stores the choice. The whole app follows what is stored, so nothing else is needed for it to change. */
     fun setTheme(choice: ThemeChoice) {
         viewModelScope.launch { failed.value = !stored { settings.setTheme(choice) } }
+    }
+
+    /** The developer's switch: makes today a fever day for as long as it is on. */
+    fun setFeverTest(on: Boolean) {
+        viewModelScope.launch { failed.value = !stored { settings.setFeverTest(on) } }
     }
 }

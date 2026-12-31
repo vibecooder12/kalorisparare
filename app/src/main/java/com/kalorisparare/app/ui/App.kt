@@ -1,5 +1,15 @@
 package com.kalorisparare.app.ui
 
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import com.kalorisparare.app.ui.common.FeverGlow
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -115,7 +125,10 @@ fun App(container: AppContainer) {
     val bar = rememberNavigationSuiteScaffoldState()
     LaunchedEffect(fullScreen) { if (fullScreen) bar.hide() else bar.show() }
 
+    val fever by remember(container) { feverToday(container) }.collectAsStateWithLifecycle(false)
     val type = navigationType()
+    // On a fever day the edges of the whole window glow, on every screen and over the app's own bar.
+    Box(Modifier.fillMaxSize()) {
     NavigationSuiteScaffold(
         navigationItems = {
             tabs.forEach { tab ->
@@ -164,7 +177,18 @@ fun App(container: AppContainer) {
             }
         }
     }
+    if (fever) FeverGlow(Modifier.matchParentSize())
+    }
 }
+
+/** Whether today is a fever day, followed while the app is open: over midnight, and as the diary changes. */
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun feverToday(container: AppContainer): Flow<Boolean> = flow {
+    while (true) {
+        emit(container.today())
+        delay(30_000)
+    }
+}.distinctUntilChanged().flatMapLatest { day -> container.repository.summaries(day, day).map { it.single().fever } }
 
 /**
  * The tabs are a bar along the bottom on a phone held upright, and a rail along the side where that leaves the

@@ -4,10 +4,12 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.kalorisparare.app.domain.MacroPreset
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -24,7 +26,7 @@ private val Context.appSettingsFile: DataStore<Preferences> by preferencesDataSt
 )
 
 /**
- * The settings of the app itself, which so far is the theme. They are kept in the file `app_settings`, apart from
+ * The settings of the app itself: the theme, the macro goal and the developer's fever switch. They are kept in the file `app_settings`, apart from
  * the goal in `goal_settings`. Keep the file's name and the keys in it between versions.
  */
 class AppSettings(private val file: DataStore<Preferences>) {
@@ -38,6 +40,29 @@ class AppSettings(private val file: DataStore<Preferences>) {
         .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
         .map { stored -> ThemeChoice.entries.firstOrNull { it.name == stored[themeKey] } ?: ThemeChoice.SYSTEM }
         .distinctUntilChanged()
+
+    private val macroKey = stringPreferencesKey("macro_preset")
+    private val feverTestKey = booleanPreferencesKey("fever_test")
+
+    private val stored = file.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+
+    /** How the user wants the day's calories divided, and [MacroPreset.BALANCED] until they have chosen. */
+    val macroPreset: Flow<MacroPreset> = stored
+        .map { stored -> MacroPreset.entries.firstOrNull { it.name == stored[macroKey] } ?: MacroPreset.BALANCED }
+        .distinctUntilChanged()
+
+    /** The developer's switch that makes today a fever day. Off until it is turned on. */
+    val feverTest: Flow<Boolean> = stored.map { it[feverTestKey] ?: false }.distinctUntilChanged()
+
+    /** @throws IOException if the choice can't be stored. */
+    suspend fun setMacroPreset(preset: MacroPreset) {
+        file.edit { it[macroKey] = preset.name }
+    }
+
+    /** @throws IOException if the choice can't be stored. */
+    suspend fun setFeverTest(on: Boolean) {
+        file.edit { it[feverTestKey] = on }
+    }
 
     /** @throws IOException if the choice can't be stored. */
     suspend fun setTheme(choice: ThemeChoice) {

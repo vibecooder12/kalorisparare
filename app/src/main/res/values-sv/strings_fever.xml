@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="macro_goal">Makromål</string>
+    <string name="macro_goal_change">Ändra</string>
+    <string name="macro_goal_intro">Välj hur dagens kalorier ska fördelas på protein, kolhydrater och fett. Valet sparas direkt, och gramtalen följer ditt kalorimål.</string>
+    <string name="macro_shares">%1$d\u00A0%% protein · %2$d\u00A0%% kolhydrater · %3$d\u00A0%% fett</string>
+    <string name="macro_grams_at">%1$s g protein, %2$s g kolhydrater och %3$s g fett vid %4$s kcal</string>
+    <string name="macro_goal_note">Balanserad ligger inom de nordiska näringsrekommendationerna 2023. Strikt lågkolhydratkost som LCHF och keto passar inte alla: tala med vården först om du har diabetes, är gravid eller har en annan sjukdom.</string>
+    <string name="macro_balanced">Balanserad</string>
+    <string name="macro_high_protein">Proteinrik</string>
+    <string name="macro_high_carb">Kolhydratrik</string>
+    <string name="macro_low_carb">Lågkolhydrat</string>
+    <string name="macro_lchf">LCHF</string>
+    <string name="macro_keto">Keto</string>
+    <string name="macro_balanced_help">Det hälsosamma standardvalet för de flesta.</string>
+    <string name="macro_high_protein_help">Mer protein, för mättnad och för att behålla muskler när du går ner i vikt eller styrketränar.</string>
+    <string name="macro_high_carb_help">Mer kolhydrater, för dig som tränar mycket kondition.</string>
+    <string name="macro_low_carb_help">Måttligt lite kolhydrater, mer protein och fett.</string>
+    <string name="macro_lchf_help">Lite kolhydrater och mycket fett.</string>
+    <string name="macro_keto_help">Mycket lite kolhydrater, så att kroppen går över till att bränna fett (ketos).</string>
+    <string name="split_macro_of_goal">%1$s av %2$s</string>
+    <string name="split_macro_goal">Makromål %1$s: %2$s. Du ändrar det under Mål.</string>
+    <string name="fever_title">Fever mode</string>
+    <string name="fever_banner">I dag har du %1$s\u00A0kcal extra, lagom till en cheat meal. Bra jobbat!</string>
+    <string name="fever_rule">Håller du kalorimålet %1$s dagar i rad fram till varannan lördag blir den lördagen en fever-dag, med %2$s\u00A0kcal extra.</string>
+    <string name="fever_next">Nästa möjliga fever-dag är %1$s.</string>
+    <plurals name="fever_streak">
+        <item quantity="one">Du har hållit målet %d dag i rad.</item>
+        <item quantity="other">Du har hållit målet %d dagar i rad.</item>
+    </plurals>
+    <string name="developer">Utvecklare</string>
+    <string name="fever_test">Fever mode i dag</string>
+    <string name="fever_test_help">Gör dagen i dag till en fever-dag, med neonkanter och 700 kcal extra, tills du stänger av det igen. Finns bara i testbyggen.</string>
+</resources>

@@ -1,5 +1,11 @@
 package com.kalorisparare.app.ui.goal
 
+import com.kalorisparare.app.ui.FeverInfo
+import kotlinx.coroutines.flow.map
+import com.kalorisparare.app.domain.nextFeverSaturday
+import com.kalorisparare.app.domain.keptStreak
+import com.kalorisparare.app.domain.FEVER_STREAK_DAYS
+import androidx.compose.runtime.remember
 import android.content.Context
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -97,10 +103,22 @@ fun EntryProviderScope<NavKey>.goalEntries(shell: Shell) {
             viewModel.savedShown()
         }
 
+        val macroPreset by remember(container) { container.settings.macroPreset }.collectAsStateWithLifecycle(null)
+        // Fever mode: the next Saturday that can be a fever day, and how many days in a row the goal has been kept.
+        val today = container.today()
+        val streak by remember(container, today) {
+            container.repository.summaries(today.minusDays(FEVER_STREAK_DAYS.toLong()), today.minusDays(1))
+                .map { it.keptStreak() }
+        }.collectAsStateWithLifecycle(null)
+
         GoalScreen(
             viewModel,
+            macroPreset,
+            fever = streak?.let { FeverInfo(today.nextFeverSaturday(), it) },
             onSettings = { shell.navigator.open(Settings) },
             onLogWeight = { shell.navigator.open(LogWeight()) },
+            onMacroGoal = { shell.navigator.open(MacroGoal) },
         )
     }
+    macroGoalEntries(shell)
 }

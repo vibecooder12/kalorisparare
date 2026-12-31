@@ -7,6 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.SQLiteConnection
 import com.kalorisparare.app.data.AppDatabase
 import com.kalorisparare.app.data.OpenFoodFacts
+import com.kalorisparare.app.data.AppSettings
 import com.kalorisparare.app.data.Repository
 import com.kalorisparare.app.data.SettingsStore
 import com.kalorisparare.app.data.SwedishFoods
@@ -23,6 +24,7 @@ class CalorieApp : Application() {
             settings,
             SwedishFoods { assets.open("livsmedel.tsv") },
             OpenFoodFacts(),
+            feverTest = AppSettings(this).feverTest,
         )
     }
 }

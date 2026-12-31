@@ -1,5 +1,7 @@
 package com.kalorisparare.app.ui.day
 
+import com.kalorisparare.app.ui.goal.label
+import com.kalorisparare.app.domain.MacroPreset
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -59,9 +61,11 @@ private class Part(val name: String, val share: Int, val figure: String, val col
  * How the day's calories are divided: by meal, or by protein, carbohydrates and fat. The user chooses which.
  *
  * @param food what was eaten on the day. With nothing eaten, nothing is shown.
+ * @param preset the macro goal, and [budget] the day's calories that it divides: together they give each macro's
+ * grams to aim for. Without either, the macros are shown without a goal.
  */
 @Composable
-fun SplitCard(food: List<FoodEntry>, modifier: Modifier = Modifier) {
+fun SplitCard(food: List<FoodEntry>, preset: MacroPreset?, budget: Int?, modifier: Modifier = Modifier) {
     if (food.isEmpty()) return
     var byMacros by rememberSaveable { mutableStateOf(false) }
     val locale = appLocale()
@@ -90,13 +94,20 @@ fun SplitCard(food: List<FoodEntry>, modifier: Modifier = Modifier) {
             if (byMacros) {
                 val split = macroSplit(food)
                 val kcal = split.kcal
+                val goal = if (preset != null && budget != null) preset.grams(budget) else null
+                val goals = goal?.let { listOf(it.protein, it.carbs, it.fat) }
                 if (kcal.sum() == 0) {
                     Text(stringResource(R.string.split_macros_none), style = MaterialTheme.typography.bodyMedium)
+                    if (preset != null && goal != null) MacroGoalLine(preset)
                 } else {
                     val shares = percents(kcal)
                     val names = listOf(R.string.protein, R.string.carbs, R.string.fat)
                     val parts = names.indices.map { index ->
-                        val grams = stringResource(R.string.grams_short, split.grams[index].roundToInt().grouped(locale))
+                        val eaten = stringResource(R.string.grams_short, split.grams[index].roundToInt().grouped(locale))
+                        val grams = goals?.let {
+                            val aim = stringResource(R.string.grams_short, it[index].roundToInt().grouped(locale))
+                            stringResource(R.string.split_macro_of_goal, eaten, aim)
+                        } ?: eaten
                         Part(stringResource(names[index]), kcal[index], "$grams · " + stringResource(R.string.percent, shares[index]), colors[index])
                     }
                     Split(parts, kcal.sum().grouped(locale), stringResource(R.string.split_macros_description))
@@ -106,6 +117,7 @@ fun SplitCard(food: List<FoodEntry>, modifier: Modifier = Modifier) {
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
+                    if (preset != null && goal != null) MacroGoalLine(preset)
                     Text(
                         stringResource(R.string.split_macros_note),
                         style = MaterialTheme.typography.bodySmall,
@@ -123,6 +135,17 @@ fun SplitCard(food: List<FoodEntry>, modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+@Composable
+private fun MacroGoalLine(preset: MacroPreset) {
+    Text(
+        stringResource(
+            R.string.split_macro_goal, stringResource(preset.label),
+            stringResource(R.string.macro_shares, preset.protein, preset.carbs, preset.fat),
+        ),
+        style = MaterialTheme.typography.bodySmall,
+    )
 }
 
 /** The ring and, beside it, each part with its name and figures. Under each other when there is no room beside. */

@@ -1,6 +1,8 @@
 package com.kalorisparare.app.data
 
 import com.kalorisparare.app.domain.DaySummary
+import com.kalorisparare.app.domain.FEVER_STREAK_DAYS
+import com.kalorisparare.app.domain.withFever
 import com.kalorisparare.app.domain.GoalCalculator
 import com.kalorisparare.app.domain.GoalChange
 import com.kalorisparare.app.domain.GoalMode
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.sync.Mutex
@@ -31,6 +34,8 @@ class Repository(
     private val swedishFoods: SwedishFoods,
     private val openFoodFacts: OpenFoodFacts,
     private val today: () -> LocalDate = LocalDate::now,
+    /** The developer's switch: while true, today is a fever day whatever came before it. */
+    private val feverTest: Flow<Boolean> = flowOf(false),
 ) {
     // A goal is saved in several writes, see saveGoal. Held while that goes on, and while something is read that
     // must not come from the middle of it.
@@ -74,24 +79,31 @@ class Repository(
     fun foodOn(date: LocalDate) = dao.foodOn(date)
     fun exerciseOn(date: LocalDate) = dao.exerciseOn(date)
 
-    /** One summary per day in the range, oldest first, including days without entries. */
-    fun summaries(from: LocalDate, to: LocalDate): Flow<List<DaySummary>> = combine(
-        dao.foodTotals(from, to),
-        dao.exerciseTotals(from, to),
-        goalChanges,
-        settings,
-    ) { food, exercise, goals, settings ->
-        val eaten = food.associate { it.date to it.kcal }
-        val burned = exercise.associate { it.date to it.kcal }
-        generateSequence(from) { it.plusDays(1) }.takeWhile { it <= to }.map { day ->
-            DaySummary(
-                date = day,
-                eaten = eaten[day] ?: 0,
-                burned = burned[day] ?: 0,
-                goal = goals.goalOn(day),
-                exerciseAddsToBudget = settings.exerciseAddsToBudget,
-            )
-        }.toList()
+    /**
+     * One summary per day in the range, oldest first, including days without entries. Fever days have their bonus:
+     * to know them, the days before the range are read too.
+     */
+    fun summaries(from: LocalDate, to: LocalDate): Flow<List<DaySummary>> {
+        val first = from.minusDays(FEVER_STREAK_DAYS.toLong())
+        return combine(
+            dao.foodTotals(first, to),
+            dao.exerciseTotals(first, to),
+            goalChanges,
+            settings,
+            feverTest,
+        ) { food, exercise, goals, settings, feverTest ->
+            val eaten = food.associate { it.date to it.kcal }
+            val burned = exercise.associate { it.date to it.kcal }
+            generateSequence(first) { it.plusDays(1) }.takeWhile { it <= to }.map { day ->
+                DaySummary(
+                    date = day,
+                    eaten = eaten[day] ?: 0,
+                    burned = burned[day] ?: 0,
+                    goal = goals.goalOn(day),
+                    exerciseAddsToBudget = settings.exerciseAddsToBudget,
+                )
+            }.toList().withFever(forced = today().takeIf { feverTest }).drop(FEVER_STREAK_DAYS)
+        }
     }
 
     /** Foods from the bundled Swedish list; works offline. */

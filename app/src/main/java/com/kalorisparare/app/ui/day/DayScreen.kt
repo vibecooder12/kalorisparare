@@ -1,5 +1,6 @@
 package com.kalorisparare.app.ui.day
 
+import com.kalorisparare.app.domain.MacroPreset
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -75,6 +76,7 @@ import kotlin.math.abs
 @Composable
 fun DayScreen(
     state: DayState,
+    macroPreset: MacroPreset?,
     onDate: (LocalDate) -> Unit,
     onMove: (Long) -> Unit,
     onSetGoal: () -> Unit,
@@ -103,7 +105,7 @@ fun DayScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { SummaryCard(day.summary, onSetGoal) }
-            if (day.food.isNotEmpty()) item(key = "split") { SplitCard(day.food) }
+            if (day.food.isNotEmpty()) item(key = "split") { SplitCard(day.food, macroPreset, day.summary.budget) }
             Meal.entries.forEach { meal ->
                 item(key = meal.name) {
                     FoodSection(meal, day.food.filter { it.meal == meal }, onAdd = { onAddFood(meal) }, onEdit = onEditFood)
@@ -208,12 +210,28 @@ private fun SummaryCard(summary: DaySummary, onSetGoal: () -> Unit) {
                     Budget(summary, onSetGoal)
                     Figures(summary, Modifier.fillMaxWidth())
                 }
+                if (summary.fever) Fever(summary.bonus)
                 val remaining = summary.remaining
                 if (remaining != null && remaining < 0) OverGoal(-remaining)
                 if (summary.goal != null && summary.burned > 0 && !summary.exerciseAddsToBudget) {
                     Text(stringResource(R.string.exercise_not_added), style = MaterialTheme.typography.bodySmall)
                 }
             }
+        }
+    }
+}
+
+/** The news that today is a fever day, with what it adds to the day's calories. */
+@Composable
+private fun Fever(bonus: Int) {
+    Surface(
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+            Text(stringResource(R.string.fever_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.fever_banner, bonus.grouped(appLocale())), style = MaterialTheme.typography.bodyLarge)
         }
     }
 }
@@ -267,7 +285,7 @@ private fun Budget(summary: DaySummary, onSetGoal: () -> Unit) {
 private fun Figures(summary: DaySummary, modifier: Modifier = Modifier) {
     val locale = appLocale()
     FairRow(modifier, spacing = 16.dp) {
-        summary.goal?.let { Figure(R.string.goal, it.grouped(locale)) }
+        summary.goal?.let { Figure(R.string.goal, (it + summary.bonus).grouped(locale)) }
         Figure(R.string.eaten, summary.eaten.grouped(locale))
         Figure(R.string.burned, summary.burned.grouped(locale))
     }

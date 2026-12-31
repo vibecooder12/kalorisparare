@@ -1,5 +1,9 @@
 package com.kalorisparare.app.ui
 
+import com.kalorisparare.app.domain.FEVER_BONUS_KCAL
+import com.kalorisparare.app.domain.FEVER_STREAK_DAYS
+import androidx.compose.ui.res.pluralStringResource
+import java.time.LocalDate
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,6 +53,9 @@ import com.kalorisparare.app.domain.Sex
 import com.kalorisparare.app.domain.SuggestedGoal
 import com.kalorisparare.app.ui.common.MainHeader
 import java.time.format.DateTimeFormatter
+import androidx.compose.material3.HorizontalDivider
+import com.kalorisparare.app.domain.MacroPreset
+import com.kalorisparare.app.ui.goal.label
 import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.math.abs
@@ -64,12 +71,30 @@ private val ActivityLevel.label: Int
         ActivityLevel.HIGH -> R.string.activity_high
     }
 
+/**
+ * @property next the next day that can be a fever day.
+ * @property streak how many days in a row, up to yesterday, the calorie goal has been kept.
+ */
+data class FeverInfo(val next: LocalDate, val streak: Int)
+
 @Composable
-fun GoalScreen(viewModel: GoalViewModel, onSettings: () -> Unit, onLogWeight: () -> Unit) {
+fun GoalScreen(
+    viewModel: GoalViewModel,
+    macroPreset: MacroPreset?,
+    fever: FeverInfo?,
+    onSettings: () -> Unit,
+    onLogWeight: () -> Unit,
+    onMacroGoal: () -> Unit,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
         MainHeader(stringResource(R.string.goal_title), onSettings)
-        state?.let { GoalForm(it, viewModel::edit, viewModel::save, viewModel::takeOffer, viewModel::keepGoal, onLogWeight) }
+        state?.let {
+            GoalForm(
+                it, macroPreset, fever, viewModel::edit, viewModel::save, viewModel::takeOffer, viewModel::keepGoal,
+                onLogWeight, onMacroGoal,
+            )
+        }
     }
 }
 
@@ -77,11 +102,14 @@ fun GoalScreen(viewModel: GoalViewModel, onSettings: () -> Unit, onLogWeight: ()
 @Composable
 private fun GoalForm(
     state: GoalFormState,
+    macroPreset: MacroPreset?,
+    fever: FeverInfo?,
     edit: ((GoalDraft) -> GoalDraft) -> Unit,
     onSave: () -> Unit,
     onTakeOffer: () -> Unit,
     onKeepGoal: () -> Unit,
     onLogWeight: () -> Unit,
+    onMacroGoal: () -> Unit,
 ) {
     val locale = appLocale()
     val draft = state.draft
@@ -207,6 +235,41 @@ private fun GoalForm(
 
         Button(onClick = onSave, enabled = state.goal != null, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.save_goal))
+        }
+
+        // The macro goal is a choice of its own, stored when it is made: it is not part of the form above.
+        if (macroPreset != null) {
+            HorizontalDivider()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 16.dp)) {
+                    Text(stringResource(R.string.macro_goal), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(macroPreset.label) + ": " +
+                            stringResource(R.string.macro_shares, macroPreset.protein, macroPreset.carbs, macroPreset.fat),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                OutlinedButton(onClick = onMacroGoal) { Text(stringResource(R.string.macro_goal_change)) }
+            }
+        }
+
+        if (fever != null) {
+            HorizontalDivider()
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.fever_title), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.fever_rule, FEVER_STREAK_DAYS.toString(), FEVER_BONUS_KCAL.grouped(locale)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                val day = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale).format(fever.next)
+                Text(
+                    stringResource(R.string.fever_next, day) + " " +
+                        pluralStringResource(R.plurals.fever_streak, fever.streak, fever.streak),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
     }
 }

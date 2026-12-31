@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="macro_goal">Macro goal</string>
+    <string name="macro_goal_change">Change</string>
+    <string name="macro_goal_intro">Choose how the day\'s calories should divide into protein, carbs and fat. The choice is saved at once, and the grams follow your calorie goal.</string>
+    <string name="macro_shares">%1$d%% protein · %2$d%% carbs · %3$d%% fat</string>
+    <string name="macro_grams_at">%1$s g protein, %2$s g carbs and %3$s g fat at %4$s kcal</string>
+    <string name="macro_goal_note">Balanced lies within the Nordic Nutrition Recommendations 2023. Strict low-carb diets such as LCHF and keto do not suit everyone: talk to a doctor first if you have diabetes, are pregnant or have another illness.</string>
+    <string name="macro_balanced">Balanced</string>
+    <string name="macro_high_protein">High protein</string>
+    <string name="macro_high_carb">High carb</string>
+    <string name="macro_low_carb">Low carb</string>
+    <string name="macro_lchf">LCHF</string>
+    <string name="macro_keto">Keto</string>
+    <string name="macro_balanced_help">The healthy default for most people.</string>
+    <string name="macro_high_protein_help">More protein, to stay full and keep muscle while you lose weight or lift.</string>
+    <string name="macro_high_carb_help">More carbs, for those who do a lot of endurance training.</string>
+    <string name="macro_low_carb_help">Moderately few carbs, more protein and fat.</string>
+    <string name="macro_lchf_help">Few carbs and a lot of fat.</string>
+    <string name="macro_keto_help">Very few carbs, so that the body turns to burning fat (ketosis).</string>
+    <string name="split_macro_of_goal">%1$s of %2$s</string>
+    <string name="split_macro_goal">Macro goal %1$s: %2$s. You change it under Goal.</string>
+    <string name="fever_title">Fever mode</string>
+    <string name="fever_banner">Today you have %1$s\u00A0kcal extra, just right for a cheat meal. Well done!</string>
+    <string name="fever_rule">Keep your calorie goal %1$s days in a row up to every second Saturday, and that Saturday becomes a fever day with %2$s\u00A0kcal extra.</string>
+    <string name="fever_next">The next possible fever day is %1$s.</string>
+    <plurals name="fever_streak">
+        <item quantity="one">You have kept the goal %d day in a row.</item>
+        <item quantity="other">You have kept the goal %d days in a row.</item>
+    </plurals>
+    <string name="developer">Developer</string>
+    <string name="fever_test">Fever mode today</string>
+    <string name="fever_test_help">Makes today a fever day, with neon edges and 700 kcal extra, until you turn it off again. Only in test builds.</string>
+</resources>
