@@ -136,7 +136,7 @@ private fun GoalForm(
                 draft.height, { text -> edit { it.copy(height = text) } }, stringResource(R.string.height_cm),
                 settings.heightCm != null,
                 Modifier.fillMaxWidth(), decimal = true,
-                error = stringResource(R.string.allowed_range, "100", "250"),
+                error = rangeText(GoalCalculator.heightRange),
                 imeAction = if (state.weight == null) ImeAction.Next else ImeAction.Done,
             )
             if (state.weight == null) {
@@ -145,7 +145,7 @@ private fun GoalForm(
                     state.typedWeight != null,
                     Modifier.fillMaxWidth(), decimal = true,
                     supportingText = stringResource(R.string.goal_weight_first),
-                    error = stringResource(R.string.allowed_range, "30", "350"),
+                    error = rangeText(GoalCalculator.weightRange),
                     imeAction = ImeAction.Done,
                 )
             } else {
@@ -209,6 +209,12 @@ private fun GoalForm(
             Text(stringResource(R.string.save_goal))
         }
     }
+}
+
+@Composable
+private fun rangeText(range: ClosedFloatingPointRange<Double>): String {
+    val locale = appLocale()
+    return stringResource(R.string.allowed_range, range.start.short(locale), range.endInclusive.short(locale))
 }
 
 /** The user's weight comes from the weight log once it has one, and is changed there. */

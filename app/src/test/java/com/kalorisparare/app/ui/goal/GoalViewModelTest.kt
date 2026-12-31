@@ -81,6 +81,7 @@ class GoalViewModelTest {
         assertEquals(true, viewModel.savedResult())
         assertEquals(82.5, repository.weights.first().single().kg, 0.0)
         assertEquals(1890, goalToday())
+        assertEquals("", viewModel.stateWhen { it.weight != null }.draft.weight)
     }
 
     @Test fun `the suggestion uses the typed weight as the log keeps it`() {
@@ -120,6 +121,23 @@ class GoalViewModelTest {
 
         repository.saveWeight(diary.day, 75.0)
         assertEquals(1790, viewModel().stateWhen { it.offer != null }.offer?.kcal)
+    }
+
+    @Test fun `a suggestion that was turned down is offered again once the goal is another`() = runBlocking {
+        repository.saveGoal(form, 1890, diary.day)
+        repository.saveWeight(diary.day, 79.0)
+        val viewModel = viewModel()
+        viewModel.stateWhen { it.offer?.kcal == 1840 }
+        viewModel.keepGoal()
+        repository.saveWeight(diary.day, 75.0)
+        viewModel.stateWhen { it.offer?.kcal == 1790 }
+        viewModel.takeOffer()
+        assertEquals(true, viewModel.savedResult())
+        viewModel.stateWhen { it.offer == null && it.goalInForce == 1790 }
+
+        repository.saveWeight(diary.day, 79.0)
+        assertEquals(1840, viewModel.stateWhen { it.offer != null }.offer?.kcal)
+        assertEquals(1840, viewModel().stateWhen { it.offer != null }.offer?.kcal)
     }
 
     @Test fun `what is typed comes back after the app was put away`() {

@@ -158,15 +158,13 @@ class GoalViewModel(
     fun save() {
         val state = state.value ?: return
         val kcal = state.goal ?: return
-        store(state.settings, kcal)
+        viewModelScope.launch { store(state.settings, kcal) }
     }
 
     /** Takes the offered suggestion as the goal from today, with the form as it was last saved. */
     fun takeOffer() {
         val offer = state.value?.offer ?: return
-        viewModelScope.launch {
-            _saved.value = stored { repository.saveGoal(repository.settings.first(), offer.kcal, today()) }
-        }
+        viewModelScope.launch { store(repository.settings.first(), offer.kcal) }
     }
 
     /** Keeps today's goal. The same suggestion is not offered again, a different one is. */
@@ -176,10 +174,17 @@ class GoalViewModel(
         turnedDown.value = offer.kcal
     }
 
-    private fun store(settings: GoalSettings, kcal: Int) {
-        viewModelScope.launch {
-            _saved.value = stored { repository.saveGoal(settings, kcal, today()) }
+    private suspend fun store(settings: GoalSettings, kcal: Int) {
+        val went = stored { repository.saveGoal(settings, kcal, today()) }
+        if (went) {
+            // What was turned down was turned down in favour of the goal that applied then. With a new goal the
+            // same suggestion is news again.
+            declined.kcal = null
+            turnedDown.value = null
+            // A typed first weight is in the weight log now, and the form shows it from there.
+            edit { it.copy(weight = "") }
         }
+        _saved.value = went
     }
 
     /** The screen has told the user how the save went. */
