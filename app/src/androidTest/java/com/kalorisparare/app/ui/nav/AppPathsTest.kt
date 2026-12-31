@@ -1,7 +1,13 @@
 package com.kalorisparare.app.ui.nav
 
+import android.app.Activity
+import android.app.Application
 import android.content.Context
+import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.test.assertIsDisplayed
@@ -22,6 +28,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.ViewModelProvider
 import androidx.room.Room
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.kalorisparare.app.AppContainer
@@ -46,6 +53,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -83,20 +91,62 @@ class AppPathsTest {
         { day },
     )
 
-    private fun text(id: Int, vararg args: Any) = context.getString(id, *args)
-    private val addToBreakfast get() = text(R.string.add_food_to, text(R.string.meal_breakfast))
-
-    @Before fun open() {
-        // Without the phone's keyboard: when it comes up on the test emulator the activity can be made anew, and the
-        // screen with it. Text and the keyboard's action key reach the fields all the same.
-        compose.setContent {
-            InterceptPlatformTextInput(interceptor = { _, _ -> awaitCancellation() }) {
-                AppTheme(dark = false) { App(container) }
+    companion object {
+        /**
+         * The first activity that a newly installed app starts is made anew by the system some 0.4 seconds later,
+         * when the resources of the phone model are laid over the app's (seen in the system log of a fresh
+         * emulator: "Config changes=80000000", overlay paths added). That is let happen here, on an empty activity,
+         * and not in the middle of whichever test runs first.
+         */
+        @BeforeClass @JvmStatic fun letTheFirstActivitySettle() {
+            ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+                var first: Activity? = null
+                scenario.onActivity { first = it }
+                val end = SystemClock.uptimeMillis() + 3_000
+                var made = false
+                while (!made && SystemClock.uptimeMillis() < end) {
+                    SystemClock.sleep(100)
+                    scenario.onActivity { made = it !== first }
+                }
             }
         }
     }
 
+    private fun text(id: Int, vararg args: Any) = context.getString(id, *args)
+    private val addToBreakfast get() = text(R.string.add_food_to, text(R.string.meal_breakfast))
+
+    /**
+     * The app on every activity the test gets. The system can make the activity anew under a running test, as the
+     * app must expect on a phone, and what the test has done so far is then found again the way a user finds it.
+     */
+    private val showApp = object : Application.ActivityLifecycleCallbacks {
+        override fun onActivityCreated(activity: Activity, state: Bundle?) {
+            (activity as? ComponentActivity)?.setContent { Content() }
+        }
+        override fun onActivityStarted(activity: Activity) = Unit
+        override fun onActivityResumed(activity: Activity) = Unit
+        override fun onActivityPaused(activity: Activity) = Unit
+        override fun onActivityStopped(activity: Activity) = Unit
+        override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
+        override fun onActivityDestroyed(activity: Activity) = Unit
+    }
+
+    // Without the phone's keyboard, which the tests do not need: text and the keyboard's action key reach the
+    // fields all the same.
+    @Composable
+    private fun Content() {
+        InterceptPlatformTextInput(interceptor = { _, _ -> awaitCancellation() }) {
+            AppTheme(dark = false) { App(container) }
+        }
+    }
+
+    @Before fun open() {
+        (context.applicationContext as Application).registerActivityLifecycleCallbacks(showApp)
+        compose.runOnUiThread { compose.activity.setContent { Content() } }
+    }
+
     @After fun close() {
+        (context.applicationContext as Application).unregisterActivityLifecycleCallbacks(showApp)
         database.close()
         files.deleteRecursively()
     }
