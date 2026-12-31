@@ -28,8 +28,10 @@ import com.kalorisparare.app.domain.TrainingActivity.XC_SKI_SLOW
 import com.kalorisparare.app.domain.TrainingActivity.YOGA
 import com.kalorisparare.app.domain.TrainingGroup
 import com.kalorisparare.app.domain.exerciseKcal
+import com.kalorisparare.app.domain.matchesSearch
 import com.kalorisparare.app.domain.searchActivities
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -171,10 +173,16 @@ class ActivitiesTest {
     }
 
     @Test fun `the search wants every word, also inside a longer one, and puts names that start with it first`() {
+        val cycling = TrainingActivity.entries.filter { it.group == TrainingGroup.CYCLING }
         assertEquals(listOf(BIKE_FAST), search("cykling snabb"))
         assertEquals(listOf(RUN_12), search("löpning 12"))
-        assertEquals(listOf(XC_SKI_SLOW, XC_SKI, XC_SKI_FAST), search("skidor"))
-        assertEquals(listOf(EBIKE, EXERCISE_BIKE), search("cykel"))
+        // The three have the word in their names. Downhill skiing is found by its search words, and comes last.
+        assertEquals(listOf(XC_SKI_SLOW, XC_SKI, XC_SKI_FAST, DOWNHILL_SKI), search("skidor"))
+        // The two with the word in their names, then the rest of the cycling, which has it as a search word.
+        assertEquals(
+            listOf(EBIKE, EXERCISE_BIKE) + (cycling - EBIKE - EXERCISE_BIKE),
+            search("cykel"),
+        )
         assertEquals(listOf(TENNIS_SINGLES, TENNIS_DOUBLES, TABLE_TENNIS), search("tennis"))
         assertEquals(listOf(AEROBICS_LOW, AEROBICS, WATER_AEROBICS), search("gympa"))
     }
@@ -183,5 +191,39 @@ class ActivitiesTest {
         assertEquals(TrainingActivity.entries.toList(), search(""))
         assertEquals(TrainingActivity.entries.toList(), search("  "))
         assertTrue(search("curling").isEmpty())
+    }
+
+    @Test fun `everyday words find what the names call something else`() {
+        assertEquals(TrainingActivity.entries.filter { it.group == TrainingGroup.RUNNING }, search("springa"))
+        assertEquals(search("springa").toSet(), search("run").toSet())
+        assertEquals(TrainingActivity.entries.filter { it.group == TrainingGroup.CYCLING }, search("cykla"))
+        assertEquals(TrainingActivity.entries.filter { it.group == TrainingGroup.WATER }, search("simma"))
+        assertEquals(listOf(TrainingActivity.TABLE_TENNIS), search("pingis"))
+        assertEquals(listOf(TrainingActivity.SNOW_SHOVELLING), search("skotta"))
+        assertTrue(TrainingActivity.STRENGTH in search("gym"))
+        assertTrue(TrainingActivity.XC_SKI in search("längdskidor"))
+    }
+
+    @Test fun `a word and a part of the name together find the one activity`() {
+        assertEquals(listOf(TrainingActivity.RUN_10), search("springa 10"))
+        assertEquals(emptyList<TrainingActivity>(), search("springa cykel"))
+    }
+
+    @Test fun `a match in the name goes before a match in the words`() {
+        // "gym" starts the name "Gympa och aerobics", and is a word for everything under the gym heading.
+        val found = search("gym")
+        assertEquals(listOf(TrainingActivity.AEROBICS_LOW, TrainingActivity.AEROBICS), found.take(2))
+        assertTrue(found.containsAll(TrainingActivity.entries.filter { it.group == TrainingGroup.GYM }))
+    }
+
+    @Test fun `the search words are plain words`() {
+        val words = TrainingActivity.entries.map { it.words } + TrainingGroup.entries.map { it.words }
+        words.filter { it.isNotEmpty() }.forEach { assertTrue(it, Regex("[a-zåäö]+( [a-zåäö]+)*").matches(it)) }
+    }
+
+    @Test fun `a typed name is matched the way the search matches`() {
+        assertTrue(matchesSearch("klatt", "Klättring inne"))
+        assertTrue(matchesSearch("inne KLÄTT", "Klättring inne"))
+        assertFalse(matchesSearch("klättring ute", "Klättring inne"))
     }
 }

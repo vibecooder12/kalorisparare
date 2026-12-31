@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The list of activities to choose from. -->
+    <string name="exercise_search">Search activities</string>
+    <string name="exercise_recent">Recent</string>
+    <!-- After the figures of a recent activity. %1$s is "30 min", or "30 min · 300 kcal". -->
+    <string name="exercise_last_time">last time %1$s</string>
+    <string name="exercise_own">Not in the list?</string>
+    <string name="exercise_own_new">An activity of your own</string>
+    <string name="exercise_own_named">Add “%1$s” as an activity of your own</string>
+    <string name="exercise_own_detail">Type the name and the calories yourself</string>
+    <string name="exercise_no_match">No activity in the list matches.</string>
+
+    <!-- The form. -->
+    <string name="exercise_change_activity">Change activity</string>
+    <string name="exercise_choose_from_list">Choose from the list</string>
+    <!-- %1$s is calories per minute, with one decimal. Shown when an entry in the diary is changed. -->
+    <string name="exercise_rate_saved">%1$s\u00A0kcal per minute on top of resting, the rate this entry was saved with</string>
+    <string name="exercise_minutes">Minutes</string>
+    <!-- Under the calories. %1$s is "30 min" and %2$s "9.7 kcal/min". -->
+    <string name="exercise_kcal_calculated">Worked out: %1$s × %2$s</string>
+    <string name="exercise_kcal_waits">Worked out when you give the minutes.</string>
+    <!-- %1$s is "291 kcal". -->
+    <string name="exercise_kcal_own">Your own figure. The minutes give %1$s.</string>
+    <string name="exercise_kcal_own_no_minutes">Your own figure.</string>
+    <string name="exercise_use_calculated">Work it out from the minutes</string>
+</resources>
