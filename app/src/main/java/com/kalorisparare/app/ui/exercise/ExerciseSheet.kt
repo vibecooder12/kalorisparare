@@ -89,10 +89,8 @@ private fun PresetFields(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (rate is ExerciseRate.AtWeight && !rate.logged) {
-            Text(
-                stringResource(R.string.activities_weight_standard, rate.weightKg.short(locale)),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            // The line above names the weight that is used in its place.
+            Text(stringResource(R.string.exercise_no_weight), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         ButtonLine {
             OutlinedButton(onClick = onChangeActivity) { Text(stringResource(R.string.exercise_change_activity)) }

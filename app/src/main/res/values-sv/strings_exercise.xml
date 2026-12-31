@@ -12,6 +12,7 @@
     <string name="exercise_change_activity">Byt aktivitet</string>
     <string name="exercise_choose_from_list">Välj ur listan</string>
     <string name="exercise_rate_saved">%1$s\u00A0kcal per minut utöver vila, den takt som passet sparades med</string>
+    <string name="exercise_no_weight">Du har inte loggat någon vikt.</string>
     <string name="exercise_minutes">Minuter</string>
     <string name="exercise_kcal_calculated">Uträknat: %1$s × %2$s</string>
     <string name="exercise_kcal_waits">Räknas ut när du anger minuter.</string>

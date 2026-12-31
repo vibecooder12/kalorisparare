@@ -16,6 +16,8 @@
     <string name="exercise_choose_from_list">Choose from the list</string>
     <!-- %1$s is calories per minute, with one decimal. Shown when an entry in the diary is changed. -->
     <string name="exercise_rate_saved">%1$s\u00A0kcal per minute on top of resting, the rate this entry was saved with</string>
+    <!-- Under the rate, which then says "at 70 kg". A button to log a weight follows. -->
+    <string name="exercise_no_weight">You have not logged a weight.</string>
     <string name="exercise_minutes">Minutes</string>
     <!-- Under the calories. %1$s is "30 min" and %2$s "9.7 kcal/min". -->
     <string name="exercise_kcal_calculated">Worked out: %1$s × %2$s</string>

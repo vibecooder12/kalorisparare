@@ -96,7 +96,8 @@ class ExerciseFlowTest {
 
         // The form says what the activity gives, and the calories follow the minutes.
         waitForText(text(R.string.exercise_minutes))
-        screen.onNodeWithText(text(R.string.activities_weight_standard, "70")).assertIsDisplayed()
+        screen.onNodeWithText(text(R.string.exercise_no_weight)).assertIsDisplayed()
+        screen.onNodeWithText(text(R.string.log_weight)).assertIsDisplayed()
         screen.onNodeWithText(text(R.string.minutes_short, 30)).performScrollTo().performClick()
         val kcal = exerciseKcal(rate, 30)
         waitForText(kcal.toString())
