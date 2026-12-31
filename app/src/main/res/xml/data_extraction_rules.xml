@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    What may leave the phone on Android 12 and later. backup_rules.xml says the same for Android 11 and earlier.
+
+    Nothing goes to a cloud backup: the diary stays on the phone. When the user moves to a new phone, the diary
+    (databases) and the settings (files, sharedpref) go along, straight from the old phone to the new one.
+    Only what is listed under device-transfer is moved, so data kept anywhere else has to be added there.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="device_root" path="." />
+        <exclude domain="device_file" path="." />
+        <exclude domain="device_database" path="." />
+        <exclude domain="device_sharedpref" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="." />
+        <include domain="file" path="." />
+        <include domain="sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>

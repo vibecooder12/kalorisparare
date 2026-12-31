@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    What may leave the phone on Android 11 and earlier. data_extraction_rules.xml says the same for Android 12
+    and later.
+
+    The diary (databases) and the settings (files, sharedpref) are only handed over for a transfer straight to
+    another phone, never for a cloud backup. Android 9 to 11 know that condition. Android 8 does not: it refuses
+    the whole file because of the extra attribute and then backs up nothing at all, which keeps the diary on the
+    phone as well.
+-->
+<full-backup-content>
+    <include domain="database" path="." requireFlags="deviceToDeviceTransfer" />
+    <include domain="file" path="." requireFlags="deviceToDeviceTransfer" />
+    <include domain="sharedpref" path="." requireFlags="deviceToDeviceTransfer" />
+</full-backup-content>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="locale_tag">en</string>
     <string name="app_name">Calorie Tracker</string>
     <string name="tab_day">Diary</string>
@@ -52,9 +52,16 @@
     <string name="kcal_burned">kcal burned</string>
     <string name="minutes_optional">Minutes (optional)</string>
     <string name="minutes_short">%1$d min</string>
-    <string name="last_days">%1$d days</string>
+    <plurals name="last_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <string name="history_empty">Nothing logged in this period yet.</string>
-    <string name="average_eaten">eaten per day on average (%1$d of %2$d days logged)</string>
+    <!-- The number of days in the period, the second number, decides the form. -->
+    <plurals name="average_eaten">
+        <item quantity="one">eaten per day on average (%1$d of %2$d days logged)</item>
+        <item quantity="other">eaten per day on average (%1$d of %2$d days logged)</item>
+    </plurals>
     <string name="goal_before_exercise">Goal, before exercise</string>
     <string name="chart_description">Bar chart of calories eaten per day compared with the goal. The same numbers are listed below.</string>
     <string name="burned_value">%1$s kcal burned</string>
@@ -136,4 +143,8 @@
     <string name="allow_camera">Allow camera</string>
     <string name="open_settings">Open settings</string>
     <string name="camera_failed">The camera couldn\'t be started.</string>
+    <!-- Read by screen readers for the dimmed area behind a sheet. Replaces the Compose UI library's text, whose Swedish translation means "close the spreadsheet". -->
+    <string name="close_sheet" tools:override="true" tools:ignore="UnusedResources">Close sheet</string>
+    <!-- Material's own title for every snackbar is "Alert" ("Varning"), which a screen reader says before "Goal saved". -->
+    <string name="m3c_snackbar_pane_title" tools:override="true" tools:ignore="UnusedResources">Message</string>
 </resources>
