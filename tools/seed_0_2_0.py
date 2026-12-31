@@ -16,16 +16,19 @@ In a script of your own, run from the project's root through tools/emulator.sh r
 
 What seed() leaves in the app, all dated today, with the app in Swedish:
   goal        suggested: man, born 1990, 180 cm, 82,5 kg, "Går eller står en del", -0,5 kg per week,
-              exercise added to the budget. The suggestion it saves is 1 890 kcal per day.
+              exercise added to the budget. The suggestion it saves depends on the year, because the man gets
+              older: 1 890 kcal per day in 2026, 1 880 in 2027.
   breakfast   Havregrynsgrot, 1,5 portions of 250 kcal = 375 kcal, also kept as a saved food
   lunch       Kottbullar, 180 g at 220 kcal per 100 g = 396 kcal
   exercise    Promenad, 45 minutes, 300 kcal
-So the day shows: goal 1 890, eaten 771, burned 300, 1 419 kcal left.
+seed() returns the figures the day then shows, for example {"goal": 1890, "eaten": 771, "burned": 300, "left": 1419},
+and shown(1890) writes a number the way the Swedish screens do.
 
 The old build is not in the repository. It is looked for in ~/.cache/kalorisparare/app-0.2.0-debug.apk. To make it
 again: check out the tag v0.2.0 somewhere else, run assembleDebug there on this computer (an update only installs
 over a build signed with the same debug key), and copy app/build/outputs/apk/debug/app-debug.apk to that place.
 """
+import math
 import os
 import sys
 
@@ -33,6 +36,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ui import *  # noqa: E402
 
 OLD_APK = os.path.expanduser("~/.cache/kalorisparare/app-0.2.0-debug.apk")
+
+
+def shown(number):
+    """A number as the Swedish screens write it: 1 890, with a hard space."""
+    return f"{number:,}".replace(",", "\xa0")
+
+
+def expected():
+    """What the day shows after seed(). The suggested goal follows the phone's calendar year."""
+    age = int(sh("date", "+%Y").strip()) - 1990
+    resting = 10 * 82.5 + 6.25 * 180 - 5 * age + 5
+    goal = math.floor((resting * 1.375 - 0.5 * 7700 / 7) / 10 + 0.5) * 10
+    return {"goal": goal, "eaten": 771, "burned": 300, "left": goal + 300 - 771}
 
 
 def seed():
@@ -79,12 +95,12 @@ def seed():
     tap("Spara")
     wait_for("Promenad")
     swipe(up=False)
-    shown = texts()
-    for expected in ("1\xa0890", "771", "300", "1\xa0419", "Havregrynsgrot", "Kottbullar"):
-        if expected not in shown:
-            sys.exit(f"seed_0_2_0.py: version 0.2.0 does not show {expected!r} after seeding: {shown}")
+    on_screen, day = texts(), expected()
+    for wanted in (*(shown(number) for number in day.values()), "Havregrynsgrot", "Kottbullar"):
+        if wanted not in on_screen:
+            sys.exit(f"seed_0_2_0.py: version 0.2.0 does not show {wanted!r} after seeding: {on_screen}")
     sh("sync")
-    return shown
+    return day
 
 
 if __name__ == "__main__":
