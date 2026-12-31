@@ -1,0 +1,234 @@
+package com.kalorisparare.app.ui.food
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.kalorisparare.app.data.FoodEntry
+import com.kalorisparare.app.data.Meal
+import com.kalorisparare.app.data.Repository
+import com.kalorisparare.app.data.SavedFood
+import com.kalorisparare.app.domain.FoodUnit
+import com.kalorisparare.app.domain.MAX_ENTRY_KCAL
+import com.kalorisparare.app.domain.toDecimalOrNull
+import com.kalorisparare.app.domain.totalKcal
+import com.kalorisparare.app.ui.common.stored
+import com.kalorisparare.app.ui.short
+import com.kalorisparare.app.ui.toIntIn
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.time.LocalDate
+import java.util.Locale
+
+private const val DRAFT = "draft"
+private const val VISIBLE_SAVED_FOODS = 5
+
+/** What is typed and chosen in the food form. The numbers are kept as the texts they were typed as. */
+@Serializable
+data class FoodDraft(
+    val name: String,
+    val unit: FoodUnit,
+    val kcal: String,
+    val amount: String,
+    val meal: Meal,
+    val remember: Boolean,
+)
+
+/** How the food form ended. */
+sealed interface FoodFormResult {
+    data class Saved(val date: LocalDate) : FoodFormResult
+    data class Deleted(val entry: FoodEntry) : FoodFormResult
+
+    /** The entry that was to be changed is not in the diary any more. */
+    data object Gone : FoodFormResult
+}
+
+/**
+ * @property editing true when the form changes an entry that is in the diary.
+ * @property draft null until the entry to change has been read.
+ * @property failed true when the last attempt to store something did not go through.
+ * @property result set when the form is done and should close.
+ */
+data class FoodFormState(
+    val editing: Boolean,
+    val prefill: FoodPrefill?,
+    val draft: FoodDraft? = null,
+    val savedFoods: List<SavedFood> = emptyList(),
+    val failed: Boolean = false,
+    val result: FoodFormResult? = null,
+) {
+    /** The typed calories, or null if they can't be used. */
+    val kcalValue: Int? get() = draft?.run { kcal.toIntIn(0..unit.maxKcal) }
+
+    /** The typed amount, or null if it can't be used. */
+    val amountValue: Double?
+        get() = draft?.run { amount.toDecimalOrNull()?.takeIf { it > 0 && it <= unit.maxAmount } }
+
+    val total: Int?
+        get() {
+            val unit = draft?.unit ?: return null
+            return totalKcal(kcalValue ?: return null, amountValue ?: return null, unit)
+        }
+
+    /** False when the total is more than one entry may hold. */
+    val totalOk: Boolean get() = total.let { it != null && it <= MAX_ENTRY_KCAL }
+
+    /** The saved food with the name that is typed. */
+    val match: SavedFood? get() = draft?.let { draft -> savedFoods.firstOrNull { it.name.equals(draft.name.trim(), ignoreCase = true) } }
+
+    /** True when saving the food for next time would change nothing. */
+    val alreadySaved: Boolean
+        get() = match.let {
+            it != null && it.unitKcal == kcalValue && it.unit == draft?.unit &&
+                (prefill?.barcode == null || prefill.barcode == it.barcode)
+        }
+
+    /** Saved foods to offer while a new entry is typed in by hand. */
+    val suggestions: List<SavedFood>
+        get() {
+            val name = draft?.name?.trim() ?: return emptyList()
+            if (editing || prefill != null) return emptyList()
+            return savedFoods.filter { it != match && it.name.contains(name, ignoreCase = true) }.take(VISIBLE_SAVED_FOODS)
+        }
+
+    val canSave: Boolean get() = draft?.name?.isNotBlank() == true && totalOk
+}
+
+/**
+ * The food form. What is typed is kept through rotation and through Android putting the app away.
+ *
+ * @param locale for the numbers that the form fills in itself.
+ */
+class FoodFormViewModel(
+    private val saved: SavedStateHandle,
+    private val key: FoodForm,
+    private val repository: Repository,
+    private val locale: Locale,
+) : ViewModel() {
+    private val _state = MutableStateFlow(FoodFormState(editing = key.entryId != null, prefill = key.prefill))
+    val state: StateFlow<FoodFormState> = _state
+
+    private var existing: FoodEntry? = null
+    private var storing = false
+
+    init {
+        val restored = saved.get<String>(DRAFT)?.let { Json.decodeFromString<FoodDraft>(it) }
+        if (key.entryId == null) {
+            _state.update { it.copy(draft = restored ?: draftOf(null)) }
+        } else {
+            viewModelScope.launch {
+                val entry = repository.foodOn(key.date).first().firstOrNull { it.id == key.entryId }
+                existing = entry
+                _state.update {
+                    if (entry == null) it.copy(result = FoodFormResult.Gone) else it.copy(draft = restored ?: draftOf(entry))
+                }
+            }
+        }
+        viewModelScope.launch {
+            repository.savedFoods.collect { foods -> _state.update { it.copy(savedFoods = foods) } }
+        }
+    }
+
+    private fun draftOf(entry: FoodEntry?): FoodDraft {
+        val prefill = key.prefill
+        return FoodDraft(
+            name = entry?.name ?: prefill?.name ?: "",
+            unit = entry?.unit ?: prefill?.unit ?: FoodUnit.PORTION,
+            kcal = (entry?.unitKcal ?: prefill?.unitKcal)?.toString() ?: "",
+            amount = (entry?.amount ?: prefill?.amount ?: 1.0).short(locale),
+            meal = entry?.meal ?: key.meal,
+            remember = prefill?.remember ?: false,
+        )
+    }
+
+    private fun edit(change: FoodFormState.(FoodDraft) -> FoodDraft) {
+        _state.update { state ->
+            val draft = state.draft ?: return
+            state.copy(draft = state.change(draft), failed = false)
+        }
+        _state.value.draft?.let { saved[DRAFT] = Json.encodeToString(it) }
+    }
+
+    fun setName(name: String) = edit { it.copy(name = name) }
+    fun setKcal(kcal: String) = edit { it.copy(kcal = kcal) }
+    fun setAmount(amount: String) = edit { it.copy(amount = amount) }
+    fun setMeal(meal: Meal) = edit { it.copy(meal = meal) }
+    fun setRemember(remember: Boolean) = edit { it.copy(remember = remember) }
+
+    fun setUnit(unit: FoodUnit) = edit { draft ->
+        val sameBasis = draft.unit.basis == unit.basis
+        draft.copy(
+            unit = unit,
+            // "1" makes sense for portions and "100" for weights, so swap amounts nobody typed.
+            amount = if (!sameBasis && (prefill != null || amountValue == draft.unit.basis)) {
+                unit.basis.short(locale)
+            } else {
+                draft.amount
+            },
+            // Calories from the database are per 100 g or ml and would be wrong per portion.
+            kcal = if (!sameBasis && prefill?.unitKcal != null) {
+                if (unit.basis == prefill.unit.basis) prefill.unitKcal.toString() else ""
+            } else {
+                draft.kcal
+            },
+        )
+    }
+
+    /** Fills in the form from a saved food. */
+    fun pick(food: SavedFood) = edit {
+        it.copy(name = food.name, unit = food.unit, kcal = food.unitKcal.toString(), amount = food.amount.short(locale))
+    }
+
+    /** Takes a food off the list of saved foods. */
+    fun forget(food: SavedFood) {
+        viewModelScope.launch {
+            val stored = stored { repository.deleteSavedFood(food) }
+            _state.update { it.copy(failed = !stored) }
+        }
+    }
+
+    fun save() {
+        val state = _state.value
+        val draft = state.draft ?: return
+        val unitKcal = state.kcalValue ?: return
+        val amount = state.amountValue ?: return
+        val total = state.total ?: return
+        if (!state.canSave) return
+        val entry = FoodEntry(
+            id = existing?.id ?: 0,
+            date = existing?.date ?: key.date,
+            meal = draft.meal,
+            name = draft.name.trim(),
+            unitKcal = unitKcal,
+            amount = amount,
+            unit = draft.unit,
+            kcal = total,
+        )
+        finish(FoodFormResult.Saved(entry.date)) {
+            repository.logFood(entry, draft.remember && !state.alreadySaved, key.prefill?.barcode)
+        }
+    }
+
+    fun delete() {
+        val entry = existing ?: return
+        finish(FoodFormResult.Deleted(entry)) { repository.deleteFood(entry) }
+    }
+
+    /**
+     * The form closes only once the change is stored. Until then it stays as it is, and a change that did not go
+     * through can be tried again.
+     */
+    private fun finish(result: FoodFormResult, change: suspend () -> Unit) {
+        if (storing || _state.value.result != null) return
+        storing = true
+        viewModelScope.launch {
+            val stored = stored(change)
+            storing = false
+            _state.update { if (stored) it.copy(result = result, failed = false) else it.copy(failed = true) }
+        }
+    }
+}

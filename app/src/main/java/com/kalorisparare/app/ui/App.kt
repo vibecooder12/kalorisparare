@@ -1,100 +1,163 @@
 package com.kalorisparare.app.ui
 
-import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.foundation.layout.fitInside
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.WindowInsetsRulers
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation3.runtime.EntryProviderScope
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.scene.Scene
+import androidx.navigation3.ui.NavDisplay
+import com.kalorisparare.app.AppContainer
 import com.kalorisparare.app.R
-import kotlinx.coroutines.launch
+import com.kalorisparare.app.ui.common.Messages
+import com.kalorisparare.app.ui.day.DiaryTab
+import com.kalorisparare.app.ui.day.diaryEntries
+import com.kalorisparare.app.ui.exercise.exerciseEntries
+import com.kalorisparare.app.ui.food.foodEntries
+import com.kalorisparare.app.ui.goal.GoalTab
+import com.kalorisparare.app.ui.goal.goalEntries
+import com.kalorisparare.app.ui.history.HistoryTab
+import com.kalorisparare.app.ui.history.historyEntries
+import com.kalorisparare.app.ui.nav.BottomSheetSceneStrategy
+import com.kalorisparare.app.ui.nav.Navigator
+import com.kalorisparare.app.ui.nav.Shell
+import com.kalorisparare.app.ui.nav.entries
+import com.kalorisparare.app.ui.nav.isSheet
+import com.kalorisparare.app.ui.nav.rememberNavigationState
+import com.kalorisparare.app.ui.scan.scanEntries
+import com.kalorisparare.app.ui.search.searchEntries
+import com.kalorisparare.app.ui.settings.settingsEntries
+import com.kalorisparare.app.ui.weight.WeightTab
+import com.kalorisparare.app.ui.weight.weightEntries
 
-private enum class Tab(@StringRes val label: Int, val icon: ImageVector) {
-    DAY(R.string.tab_day, Icons.Default.Home),
-    HISTORY(R.string.tab_history, Icons.Default.DateRange),
-    GOAL(R.string.tab_goal, Icons.Default.Settings),
+private class Tab(val key: NavKey, @StringRes val label: Int, @DrawableRes val icon: Int)
+
+// In the order of the bar. The first tab is where the app starts and where back ends.
+private val tabs = listOf(
+    Tab(DiaryTab, R.string.tab_day, R.drawable.ic_tab_diary),
+    Tab(WeightTab, R.string.tab_weight, R.drawable.ic_tab_weight),
+    Tab(HistoryTab, R.string.tab_history, R.drawable.ic_tab_history),
+    Tab(GoalTab, R.string.tab_goal, R.drawable.ic_tab_goal),
+)
+private val tabKeys = tabs.map { it.key }
+
+/**
+ * Every feature's screens and sheets. A feature is a folder under `ui/` with its navigation keys, its ViewModels,
+ * its screens and the function that registers them here. That line is all the shell knows about it.
+ */
+private fun EntryProviderScope<NavKey>.features(shell: Shell) {
+    diaryEntries(shell)
+    foodEntries(shell)
+    searchEntries(shell)
+    scanEntries(shell)
+    exerciseEntries(shell)
+    weightEntries(shell)
+    historyEntries(shell)
+    goalEntries(shell)
+    settingsEntries(shell)
 }
 
+private const val FADE_MILLIS = 150
+
+private val fade: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform =
+    { fadeIn(tween(FADE_MILLIS)) togetherWith fadeOut(tween(FADE_MILLIS)) }
+
+/**
+ * The app's shell: the bar with the four tabs, and inside it the screen or sheet that is open. Where the user is
+ * survives rotation and Android putting the app away, and so does every screen's own state.
+ */
 @Composable
-fun App() {
-    val dayViewModel: DayViewModel = viewModel(factory = AppViewModelFactory)
-    val historyViewModel: HistoryViewModel = viewModel(factory = AppViewModelFactory)
-    val goalViewModel: GoalViewModel = viewModel(factory = AppViewModelFactory)
-    var tab by rememberSaveable { mutableStateOf(Tab.DAY) }
-    val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val goalSaved = stringResource(R.string.goal_saved)
+fun App(container: AppContainer) {
+    val state = rememberNavigationState(tabKeys)
+    val navigator = remember(state) { Navigator(state) }
+    val messages = viewModel { Messages() }
+    val shell = remember(container, navigator, messages) { Shell(container, navigator, messages) }
+    val entries = state.entries(remember(shell) { entryProvider { features(shell) } })
 
-    LifecycleResumeEffect(Unit) {
-        dayViewModel.refreshToday()
-        historyViewModel.refreshToday()
-        onPauseOrDispose {}
-    }
-    BackHandler(enabled = tab != Tab.DAY) { tab = Tab.DAY }
+    // A screen that was opened from a tab takes the whole window. A sheet leaves the bar where it is, behind it.
+    val opened = entries.drop(if (state.tab == state.home) 1 else 2)
+    val fullScreen = opened.any { !it.isSheet }
+    val bar = rememberNavigationSuiteScaffoldState()
+    LaunchedEffect(fullScreen) { if (fullScreen) bar.hide() else bar.show() }
 
-    val form by dayViewModel.form.collectAsStateWithLifecycle()
-    val covered = form is EntryForm.Search || form is EntryForm.Scan
-
-    Scaffold(
-        // Keeps screen readers from reaching the diary behind the search and scan screens.
-        modifier = if (covered) Modifier.clearAndSetSemantics {} else Modifier,
-        bottomBar = {
-            NavigationBar {
-                Tab.entries.forEach { item ->
-                    NavigationBarItem(
-                        selected = tab == item,
-                        onClick = { tab = item },
-                        icon = { Icon(item.icon, contentDescription = null) },
-                        label = { Text(stringResource(item.label)) },
-                    )
-                }
+    val type = navigationType()
+    NavigationSuiteScaffold(
+        navigationItems = {
+            tabs.forEach { tab ->
+                NavigationSuiteItem(
+                    selected = state.tab == tab.key,
+                    onClick = { navigator.open(tab.key) },
+                    icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                    label = { Text(stringResource(tab.label)) },
+                    navigationSuiteType = type,
+                )
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-            when (tab) {
-                Tab.DAY -> DayScreen(dayViewModel, snackbar, onSetGoal = { tab = Tab.GOAL })
-                Tab.HISTORY -> HistoryScreen(historyViewModel, onOpenDay = {
-                    dayViewModel.showDate(it)
-                    tab = Tab.DAY
-                })
-                Tab.GOAL -> GoalScreen(goalViewModel, onSaved = {
-                    tab = Tab.DAY
-                    scope.launch { snackbar.showSnackbar(goalSaved) }
-                })
-            }
+        navigationSuiteType = type,
+        state = bar,
+    ) {
+        // The screens stay clear of the system's bars, the camera cutout and the keyboard, wherever the app's
+        // own bar is, and need not think of them.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .fitInside(WindowInsetsRulers.SafeDrawing.current)
+                .consumeWindowInsets(WindowInsets.safeDrawing),
+        ) {
+            NavDisplay(
+                entries = entries,
+                sceneStrategies = remember { listOf(BottomSheetSceneStrategy()) },
+                transitionSpec = fade,
+                popTransitionSpec = fade,
+                onBack = navigator::back,
+            )
+            SnackbarHost(messages.host, Modifier.align(Alignment.BottomCenter))
         }
     }
+}
 
-    when (val open = form) {
-        is EntryForm.Search -> SearchScreen(open, dayViewModel)
-        is EntryForm.Scan -> ScanScreen(open, dayViewModel)
-        else -> {}
+/**
+ * The tabs are a bar along the bottom on a phone held upright, and a rail along the side where that leaves the
+ * screens more room: on a phone held sideways and in wide windows.
+ */
+@Composable
+private fun navigationType(): NavigationSuiteType {
+    val window = LocalWindowInfo.current.containerSize
+    val wide = with(LocalDensity.current) { window.width.toDp() } >= 600.dp
+    return if (wide || window.width > window.height) {
+        NavigationSuiteType.WideNavigationRailCollapsed
+    } else {
+        NavigationSuiteType.ShortNavigationBarCompact
     }
 }

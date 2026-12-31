@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Kalorisparare" parent="android:Theme.Material.Light.NoActionBar" />
+    <!--
+        The window before the app has drawn its first frame: the app's background colour, light or dark, with
+        system bar icons that show on it. After that the colours come from ui/Theme.kt. "Night" here is the
+        theme the user chose in the app's settings, where Android knows of it (12 and later), else the phone's.
+    -->
+    <style name="Base.Theme.Kalorisparare" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Theme.Kalorisparare" parent="Base.Theme.Kalorisparare" />
 </resources>

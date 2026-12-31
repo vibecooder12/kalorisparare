@@ -5,9 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.provider.Settings
 import android.util.Size
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.camera.core.ImageAnalysis
@@ -28,18 +26,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,24 +48,38 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kalorisparare.app.R
 import com.kalorisparare.app.domain.isBarcode
+import com.kalorisparare.app.ui.common.BackHeader
+import com.kalorisparare.app.ui.food.Lookup
+import com.kalorisparare.app.ui.food.LookupFailed
 import zxingcpp.BarcodeReader
 import java.util.concurrent.Executors
 
+/**
+ * The barcode scanner. It is registered in `ui/scan/`, and stays in this file and package because
+ * BarcodeReaderTest reads [productBarcodeReader] from here.
+ *
+ * @param onBarcode the camera has read a barcode. It is called many times for the same one.
+ * @param onRetry the user wants the barcode in [Lookup.Failed] to be looked up once more.
+ * @param onFillIn the user wants to type the product in instead.
+ */
 @Composable
-fun ScanScreen(form: EntryForm.Scan, viewModel: DayViewModel) {
+fun ScanScreen(
+    lookup: Lookup,
+    onBarcode: (String) -> Unit,
+    onRetry: () -> Unit,
+    onFillIn: (String) -> Unit,
+    onTypeNumber: () -> Unit,
+    onBack: () -> Unit,
+) {
     val context = LocalContext.current
-    val lookup by viewModel.lookup.collectAsStateWithLifecycle()
     var allowed by remember { mutableStateOf(context.mayUseCamera()) }
     var asked by rememberSaveable { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(RequestPermission()) {
@@ -89,58 +94,34 @@ fun ScanScreen(form: EntryForm.Scan, viewModel: DayViewModel) {
         onPauseOrDispose {}
     }
 
-    fun back() = viewModel.open(EntryForm.Food(form.meal))
-    BackHandler(onBack = ::back)
-
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.safeDrawingPadding()) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = ::back) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                }
-                Text(
-                    stringResource(R.string.scan_barcode),
-                    Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge,
-                )
+    Column(Modifier.fillMaxSize()) {
+        BackHeader(stringResource(R.string.scan_barcode), onBack)
+        val failed = lookup as? Lookup.Failed
+        Box(Modifier.fillMaxWidth().weight(1f).clipToBounds(), contentAlignment = Alignment.Center) {
+            if (allowed) {
+                // Keeps the picture up while a barcode is looked up. The ViewModel ignores what is read then.
+                Camera(onBarcode)
+            } else if (asked) {
+                CameraNeeded { permission.launch(Manifest.permission.CAMERA) }
             }
-            val failed = lookup as? Lookup.Failed
-            Box(Modifier.fillMaxWidth().weight(1f).clipToBounds(), contentAlignment = Alignment.Center) {
-                if (allowed) {
-                    Camera(
-                        // Keeps the picture up but ignores barcodes while one is being looked up.
-                        onBarcode = { if (lookup == Lookup.Idle) viewModel.lookUp(it, form.meal) },
-                    )
-                } else if (asked) {
-                    CameraNeeded { permission.launch(Manifest.permission.CAMERA) }
+        }
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            when {
+                failed != null -> LookupFailed(onRetry = onRetry, onFillIn = { onFillIn(failed.barcode) })
+                lookup != Lookup.Idle -> Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    CircularProgressIndicator(Modifier.size(24.dp))
+                    Text(stringResource(R.string.scan_looking_up))
                 }
+                allowed -> Text(stringResource(R.string.scan_help))
             }
-            Column(
-                Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                when {
-                    failed != null -> LookupFailed(
-                        onRetry = { viewModel.lookUp(failed.barcode, form.meal) },
-                        onFillIn = { viewModel.fillInManually(failed.barcode, form.meal) },
-                    )
-                    lookup == Lookup.Loading -> Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        CircularProgressIndicator(Modifier.size(24.dp))
-                        Text(stringResource(R.string.scan_looking_up))
-                    }
-                    allowed -> Text(stringResource(R.string.scan_help))
-                }
-                TextButton(onClick = { viewModel.open(EntryForm.Search(form.meal)) }) {
-                    Text(stringResource(R.string.type_barcode))
-                }
-            }
+            TextButton(onClick = onTypeNumber) { Text(stringResource(R.string.type_barcode)) }
         }
     }
 }
@@ -154,7 +135,7 @@ private fun CameraNeeded(onAsk: () -> Unit) {
         // Android stops showing the question after it has been declined twice.
         TextButton(onClick = {
             val app = Uri.fromParts("package", context.packageName, null)
-            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app))
+            context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app))
         }) { Text(stringResource(R.string.open_settings)) }
     }
 }

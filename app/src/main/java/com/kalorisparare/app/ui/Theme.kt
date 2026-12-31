@@ -1,12 +1,18 @@
 package com.kalorisparare.app.ui
 
+import android.app.UiModeManager
+import android.content.Context
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import com.kalorisparare.app.data.ThemeChoice
 
+// The backgrounds are also in res/values/colors.xml and res/values-night/colors.xml, for the window that Android
+// shows before the app has drawn anything.
 private val LightColors = lightColorScheme(
     primary = Color(0xFF1F6B4A),
     onPrimary = Color.White,
@@ -59,10 +65,43 @@ private val DarkColors = darkColorScheme(
     outlineVariant = Color(0xFF424A45),
 )
 
+/** The app's colours, dark or light. Everything the app draws takes its colours from here. */
 @Composable
-fun AppTheme(content: @Composable () -> Unit) {
+fun AppTheme(dark: Boolean, content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
+        colorScheme = if (dark) DarkColors else LightColors,
         content = content,
+    )
+}
+
+/** True when the user's choice gives the dark colours: their own choice, or else what the phone is set to. */
+@Composable
+fun ThemeChoice.isDark(): Boolean = when (this) {
+    ThemeChoice.SYSTEM -> isSystemInDarkTheme()
+    ThemeChoice.LIGHT -> false
+    ThemeChoice.DARK -> true
+}
+
+// The choice that Android was told last, in this process.
+private var nightModeGiven: ThemeChoice? = null
+
+/**
+ * Tells Android which theme the user chose for this app. Android remembers it, and uses it for what it draws on
+ * the app's behalf: the window that shows while the app starts, and the picture in the list of recent apps. It
+ * also restarts the screen that is open, which then comes back as it was.
+ *
+ * Before Android 12 there is no such setting. There the starting window follows the phone, and the app's own
+ * colours follow the user's choice from the first frame.
+ */
+fun Context.giveNightMode(choice: ThemeChoice) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || nightModeGiven == choice) return
+    nightModeGiven = choice
+    getSystemService(UiModeManager::class.java).setApplicationNightMode(
+        when (choice) {
+            // "Auto" is no night mode of the app's own, which leaves the phone's.
+            ThemeChoice.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
+            ThemeChoice.LIGHT -> UiModeManager.MODE_NIGHT_NO
+            ThemeChoice.DARK -> UiModeManager.MODE_NIGHT_YES
+        },
     )
 }

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The texts of the app's shell: the tabs, the settings and what forms have in common. -->
+<resources>
+    <string name="tab_weight">Weight</string>
+    <string name="settings">Settings</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">Follow the system</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="about">About the app</string>
+    <string name="about_version_title">Version</string>
+    <string name="about_version">Kalorispårare %1$s</string>
+    <string name="about_privacy_title">What leaves the phone</string>
+    <string name="about_privacy">What you log is stored on this phone only. The app has no accounts, no ads and no tracking. The only things it sends are what you search for among packaged products and the barcodes you scan or type in. They go to Open Food Facts.</string>
+    <string name="about_sources_title">Sources</string>
+    <string name="about_food_sources">Foods and dishes come from the Swedish Food Agency\'s food database (CC BY 4.0). Packaged products come from Open Food Facts (ODbL), where volunteers add them, so compare with the package.</string>
+    <string name="about_goal_source">The suggested goal is worked out with the Mifflin-St Jeor equation. It is an estimate, not medical advice.</string>
+    <string name="log_weight">Log weight</string>
+    <string name="could_not_save">That could not be saved. The phone\'s storage may be full.</string>
+    <string name="number_invalid">Not a number that can be used here.</string>
+    <string name="number_whole_range">A whole number from %1$s to %2$s.</string>
+    <string name="number_above_zero">A number above 0, at most %1$s.</string>
+</resources>

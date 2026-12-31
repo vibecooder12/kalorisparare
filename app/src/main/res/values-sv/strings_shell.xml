@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texterna i appens skal: flikarna, inställningarna och det som formulären har gemensamt. -->
+<resources>
+    <string name="tab_weight">Vikt</string>
+    <string name="settings">Inställningar</string>
+    <string name="theme">Tema</string>
+    <string name="theme_system">Följ systemet</string>
+    <string name="theme_light">Ljust</string>
+    <string name="theme_dark">Mörkt</string>
+    <string name="about">Om appen</string>
+    <string name="about_version_title">Version</string>
+    <string name="about_version">Kalorispårare %1$s</string>
+    <string name="about_privacy_title">Det här lämnar telefonen</string>
+    <string name="about_privacy">Det du loggar sparas bara på den här telefonen. Appen har inga konton, ingen reklam och ingen spårning. Det enda den skickar är det du söker efter bland förpackade varor och de streckkoder du skannar eller skriver in. De går till Open Food Facts.</string>
+    <string name="about_sources_title">Källor</string>
+    <string name="about_food_sources">Råvaror och maträtter kommer från Livsmedelsverkets livsmedelsdatabas (CC BY 4.0). Förpackade varor kommer från Open Food Facts (ODbL), där frivilliga lägger in dem, så jämför med förpackningen.</string>
+    <string name="about_goal_source">Det föreslagna målet räknas ut med Mifflin-St Jeors formel. Det är en uppskattning, inte medicinsk rådgivning.</string>
+    <string name="log_weight">Logga vikt</string>
+    <string name="could_not_save">Det gick inte att spara. Telefonens lagring kan vara full.</string>
+    <string name="number_invalid">Inte ett tal som går att använda här.</string>
+    <string name="number_whole_range">Ett heltal från %1$s till %2$s.</string>
+    <string name="number_above_zero">Ett tal över 0, högst %1$s.</string>
+</resources>

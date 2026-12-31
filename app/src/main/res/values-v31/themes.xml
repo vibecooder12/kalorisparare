@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12 and later show a splash screen while the app starts. -->
+    <style name="Theme.Kalorisparare" parent="Base.Theme.Kalorisparare">
+        <item name="android:windowSplashScreenBackground">@color/window_background</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

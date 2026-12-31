@@ -1,0 +1,46 @@
+package com.kalorisparare.app.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import java.io.IOException
+
+/** How the app should look: like the rest of the phone, or always light or always dark. */
+enum class ThemeChoice { SYSTEM, LIGHT, DARK }
+
+private val Context.appSettingsFile: DataStore<Preferences> by preferencesDataStore(
+    name = "app_settings",
+    // A file that can't be read is replaced by an empty one: the app then looks like the phone again.
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
+
+/**
+ * The settings of the app itself, which so far is the theme. They are kept in the file `app_settings`, apart from
+ * the goal in `goal_settings`. Keep the file's name and the keys in it between versions.
+ */
+class AppSettings(private val file: DataStore<Preferences>) {
+    constructor(context: Context) : this(context.applicationContext.appSettingsFile)
+
+    private val themeKey = stringPreferencesKey("theme")
+
+    /** The user's choice, and [ThemeChoice.SYSTEM] until they have made one. */
+    val theme: Flow<ThemeChoice> = file.data
+        // Storage that fails gives the look of the phone, instead of an app that does not start.
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { stored -> ThemeChoice.entries.firstOrNull { it.name == stored[themeKey] } ?: ThemeChoice.SYSTEM }
+        .distinctUntilChanged()
+
+    /** @throws IOException if the choice can't be stored. */
+    suspend fun setTheme(choice: ThemeChoice) {
+        file.edit { it[themeKey] = choice.name }
+    }
+}
