@@ -1,5 +1,6 @@
 package com.kalorisparare.app.ui.food
 
+import androidx.compose.ui.platform.testTag
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -57,7 +58,9 @@ import androidx.compose.ui.unit.dp
 import com.kalorisparare.app.R
 import com.kalorisparare.app.data.Meal
 import com.kalorisparare.app.data.SavedFood
+import com.kalorisparare.app.domain.Counting
 import com.kalorisparare.app.domain.FoodUnit
+import androidx.compose.material3.Switch
 import com.kalorisparare.app.domain.MAX_ENTRY_KCAL
 import com.kalorisparare.app.ui.EntrySheet
 import com.kalorisparare.app.ui.NumberField
@@ -80,9 +83,10 @@ val Meal.label: Int
 fun FoodSheet(
     state: FoodFormState,
     viewModel: FoodFormViewModel,
-    onSearch: (Meal, String) -> Unit,
-    onScan: (Meal) -> Unit,
-    onRecipes: (Meal) -> Unit,
+    counting: Counting = Counting.CALORIES,
+    onSearch: (Meal?, String) -> Unit,
+    onScan: (Meal?) -> Unit,
+    onRecipes: (Meal?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val locale = appLocale()
@@ -225,12 +229,16 @@ fun FoodSheet(
         }
 
         MacroFields(state, viewModel)
+        if (counting == Counting.POINTS) PointsOfFood(state, viewModel)
 
         // An ingredient belongs to no meal and is not kept as a food of its own.
         if (state.forRecipe) return@EntrySheet
+        // Which meal the food belongs to is the user's to say, when the form was not opened for one.
+        if (draft.meal == null) Text(stringResource(R.string.choose_meal), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Meal.entries.forEach {
                 FilterChip(
+                    modifier = Modifier.testTag("meal_${it.name}"),
                     selected = draft.meal == it,
                     onClick = { viewModel.setMeal(it) },
                     label = { Text(stringResource(it.label)) },
@@ -301,7 +309,8 @@ private val FoodUnit.label: Int
 private fun MacroFields(state: FoodFormState, viewModel: FoodFormViewModel) {
     val draft = state.draft ?: return
     val locale = appLocale()
-    val given = draft.protein.isNotEmpty() || draft.carbs.isNotEmpty() || draft.fat.isNotEmpty()
+    val given = draft.protein.isNotEmpty() || draft.carbs.isNotEmpty() || draft.fat.isNotEmpty() ||
+        draft.saturatedFat.isNotEmpty() || draft.sugar.isNotEmpty() || draft.fiber.isNotEmpty()
     var open by rememberSaveable { mutableStateOf(false) }
     if (!open && !given) {
         TextButton(onClick = { open = true }) {
@@ -335,8 +344,65 @@ private fun MacroFields(state: FoodFormState, viewModel: FoodFormViewModel) {
             )
             NumberField(
                 draft.fat, viewModel::setFat, stringResource(R.string.fat_g), state.fatOk,
+                decimal = true, error = range,
+            )
+        }
+        // What points are counted from, besides the calories and the protein.
+        FairRow {
+            NumberField(
+                draft.saturatedFat, viewModel::setSaturatedFat, stringResource(R.string.saturated_fat_g), state.saturatedFatOk,
+                decimal = true, error = range,
+            )
+            NumberField(
+                draft.sugar, viewModel::setSugar, stringResource(R.string.sugar_g), state.sugarOk,
+                decimal = true, error = range,
+            )
+            NumberField(
+                draft.fiber, viewModel::setFiber, stringResource(R.string.fiber_g), state.fiberOk,
                 decimal = true, error = range, imeAction = ImeAction.Done,
             )
+        }
+    }
+}
+
+/** What the entry costs in points, and the switch for a food that costs nothing. */
+@Composable
+private fun PointsOfFood(state: FoodFormState, viewModel: FoodFormViewModel) {
+    val draft = state.draft ?: return
+    val points = state.points
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (points != null) {
+            Text(
+                stringResource(R.string.points_of_entry, points.grouped(appLocale())),
+                Modifier.testTag("entry_points"),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            // With the calories alone the figure is a rough one, and the user should know what would sharpen it.
+            if (!draft.zeroPoint && state.pointsPerKcal == null && state.macros == null) {
+                Text(
+                    stringResource(R.string.points_from_calories_only),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .toggleable(draft.zeroPoint, role = Role.Switch, onValueChange = viewModel::setZeroPoint)
+                .testTag("zero_point"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).padding(end = 16.dp)) {
+                Text(stringResource(R.string.zero_point_food), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    stringResource(R.string.zero_point_help),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = draft.zeroPoint, onCheckedChange = null)
         }
     }
 }

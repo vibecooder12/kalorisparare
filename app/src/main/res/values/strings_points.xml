@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="counting">Counting</string>
+    <string name="points_mode">Points mode</string>
+    <string name="points_mode_help">Count the day in points instead of calories. Nothing in the diary changes, and you can switch back whenever you like.</string>
+    <!-- %1$s is a number of points. -->
+    <string name="points_value">%1$s\u00A0p</string>
+    <string name="points_left">points left</string>
+    <string name="points_over">points over your budget</string>
+    <string name="over_goal_points">You have eaten %1$s\u00A0points more than today\'s budget.</string>
+    <string name="went_over_goal_points">You are now %1$s\u00A0points over the day\'s budget</string>
+    <string name="fever_banner_points">Today you have %1$s\u00A0points extra, just right for a cheat meal. Well done!</string>
+    <string name="burned_points_value">%1$s\u00A0p burned</string>
+    <string name="chart_description_points">Bar chart of points eaten per day compared with the budget. The same numbers are listed below.</string>
+    <string name="points_budget_title">Points budget</string>
+    <string name="points_per_day">%1$s points per day</string>
+    <!-- %1$s is the calorie goal, %2$s calories, %3$s calories per point, %4$s the smallest budget. -->
+    <string name="points_budget_help">Follows your goal of %1$s\u00A0kcal: about %2$s\u00A0kcal a day are expected to come from zero-point foods, and a point is worth about %3$s\u00A0kcal. Never fewer than %4$s points. An estimate.</string>
+    <string name="saturated_fat_g">Saturated fat (g)</string>
+    <string name="sugar_g">Added sugar (g)</string>
+    <string name="fiber_g">Fibre (g)</string>
+    <string name="points_of_entry">Points: %1$s</string>
+    <string name="points_from_calories_only">Counted from the calories alone. Protein, saturated fat, added sugar and fibre make it more exact.</string>
+    <string name="zero_point_food">Zero-point food</string>
+    <string name="zero_point_help">Costs no points: fruit, vegetables, potatoes, beans, eggs, fish, skinless chicken, lean meat, tofu, plain oats and plain fat-free yoghurt, with nothing added.</string>
+    <string name="zero_point_only">Only zero-point foods</string>
+    <string name="zero_points">0\u00A0points</string>
+    <string name="no_zero_point_foods">No zero-point foods match.</string>
+    <string name="zero_point_products">Packaged products are not marked as zero-point foods. You can mark one yourself when you add it.</string>
+    <string name="about_points_title">Points</string>
+    <string name="about_points">Points mode counts in the manner of WeightWatchers: saturated fat and added sugar make a food cost more than its calories, protein and fibre less, and the foods on WeightWatchers\' ZeroPoint list of 2025 cost nothing. WeightWatchers does not publish its figures, so the food formula is one fitted to its app by others, and the daily budget is this app\'s own estimate from your calorie goal. The numbers can differ from WeightWatchers\' own. This app is not connected to WeightWatchers.</string>
+</resources>

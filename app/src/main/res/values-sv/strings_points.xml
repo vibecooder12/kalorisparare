@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="counting">Räknesätt</string>
+    <string name="points_mode">Poängläge</string>
+    <string name="points_mode_help">Räkna dagen i poäng i stället för kalorier. Inget i dagboken ändras, och du kan byta tillbaka när du vill.</string>
+    <string name="points_value">%1$s\u00A0p</string>
+    <string name="points_left">poäng kvar</string>
+    <string name="points_over">poäng över budgeten</string>
+    <string name="over_goal_points">Du har ätit %1$s\u00A0poäng mer än dagens budget.</string>
+    <string name="went_over_goal_points">Nu är du %1$s\u00A0poäng över dagens budget</string>
+    <string name="fever_banner_points">I dag har du %1$s\u00A0poäng extra, lagom till en cheat meal. Bra jobbat!</string>
+    <string name="burned_points_value">%1$s\u00A0p förbränt</string>
+    <string name="chart_description_points">Stapeldiagram över ätna poäng per dag jämfört med budgeten. Samma siffror finns i listan nedanför.</string>
+    <string name="points_budget_title">Poängbudget</string>
+    <string name="points_per_day">%1$s poäng per dag</string>
+    <string name="points_budget_help">Följer ditt mål på %1$s\u00A0kcal: ungefär %2$s\u00A0kcal om dagen väntas komma från 0-poängsmat, och en poäng motsvarar ungefär %3$s\u00A0kcal. Aldrig färre än %4$s poäng. En uppskattning.</string>
+    <string name="saturated_fat_g">Mättat fett (g)</string>
+    <string name="sugar_g">Tillsatt socker (g)</string>
+    <string name="fiber_g">Fiber (g)</string>
+    <string name="points_of_entry">Poäng: %1$s</string>
+    <string name="points_from_calories_only">Räknat på kalorierna enbart. Protein, mättat fett, tillsatt socker och fiber gör det mer exakt.</string>
+    <string name="zero_point_food">0-poängsmat</string>
+    <string name="zero_point_help">Kostar inga poäng: frukt, grönsaker, potatis, bönor, ägg, fisk, kyckling utan skinn, magert kött, tofu, havregryn och naturell fettfri yoghurt, utan något tillsatt.</string>
+    <string name="zero_point_only">Bara 0-poängsmat</string>
+    <string name="zero_points">0\u00A0poäng</string>
+    <string name="no_zero_point_foods">Ingen 0-poängsmat matchar.</string>
+    <string name="zero_point_products">Förpackade varor är inte märkta som 0-poängsmat. Du kan märka en själv när du lägger till den.</string>
+    <string name="about_points_title">Poäng</string>
+    <string name="about_points">Poängläget räknar på samma sätt som WeightWatchers (Viktväktarna): mättat fett och tillsatt socker gör att en mat kostar mer än sina kalorier, protein och fiber mindre, och maten på WeightWatchers ZeroPoint-lista från 2025 kostar ingenting. WeightWatchers publicerar inte sina siffror, så matformeln är en som andra har anpassat efter deras app, och dagsbudgeten är den här appens egen uppskattning utifrån ditt kalorimål. Siffrorna kan skilja sig från WeightWatchers egna. Appen har ingen koppling till WeightWatchers.</string>
+</resources>

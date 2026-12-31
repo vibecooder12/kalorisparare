@@ -1,9 +1,19 @@
 package com.kalorisparare.app.ui.day
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.remember
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.LargeFloatingActionButton
 import com.kalorisparare.app.ui.common.neonBorder
 import com.kalorisparare.app.domain.MacroPreset
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -27,7 +37,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,7 +63,10 @@ import com.kalorisparare.app.R
 import com.kalorisparare.app.data.ExerciseEntry
 import com.kalorisparare.app.data.FoodEntry
 import com.kalorisparare.app.data.Meal
+import com.kalorisparare.app.domain.Counting
 import com.kalorisparare.app.domain.DaySummary
+import com.kalorisparare.app.domain.Points
+import com.kalorisparare.app.ui.counted
 import com.kalorisparare.app.domain.FoodUnit
 import com.kalorisparare.app.ui.appLocale
 import com.kalorisparare.app.ui.common.FairRow
@@ -81,9 +93,9 @@ fun DayScreen(
     onDate: (LocalDate) -> Unit,
     onMove: (Long) -> Unit,
     onSetGoal: () -> Unit,
-    onAddFood: (Meal) -> Unit,
+    onAdd: () -> Unit,
+    onMoveFood: (FoodEntry, Meal) -> Unit,
     onEditFood: (FoodEntry) -> Unit,
-    onAddExercise: () -> Unit,
     onEditExercise: (ExerciseEntry) -> Unit,
     onSettings: () -> Unit,
 ) {
@@ -101,18 +113,22 @@ fun DayScreen(
         ) { DateTitle(state.date, state.today, onDate) }
 
         val day = state.content ?: return@Column
+        Box(Modifier.weight(1f)) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            // Room under the last card, so that it can be scrolled clear of the round button.
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 136.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { SummaryCard(day.summary, onSetGoal) }
-            if (day.food.isNotEmpty()) item(key = "split") { SplitCard(day.food, macroPreset, day.summary.budget) }
+            if (day.food.isNotEmpty()) item(key = "split") { SplitCard(day.food, macroPreset, day.summary.calorieBudget) }
             Meal.entries.forEach { meal ->
                 item(key = meal.name) {
-                    FoodSection(meal, day.food.filter { it.meal == meal }, onAdd = { onAddFood(meal) }, onEdit = onEditFood)
+                    FoodSection(meal, day.food.filter { it.meal == meal }, day.summary.counting, onEdit = onEditFood, onMove = onMoveFood)
                 }
             }
-            item(key = "exercise") { ExerciseSection(day.exercise, onAdd = onAddExercise, onEdit = onEditExercise) }
+            item(key = "exercise") { ExerciseSection(day.exercise, day.summary.counting, onEdit = onEditExercise) }
+        }
+        AddButton(onAdd, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
         }
     }
 }
@@ -211,9 +227,9 @@ private fun SummaryCard(summary: DaySummary, onSetGoal: () -> Unit) {
                     Budget(summary, onSetGoal)
                     Figures(summary, Modifier.fillMaxWidth())
                 }
-                if (summary.fever) Fever(summary.bonus)
+                if (summary.fever) Fever(summary.bonus, summary.counting)
                 val remaining = summary.remaining
-                if (remaining != null && remaining < 0) OverGoal(-remaining)
+                if (remaining != null && remaining < 0) OverGoal(-remaining, summary.counting)
                 if (summary.goal != null && summary.burned > 0 && !summary.exerciseAddsToBudget) {
                     Text(stringResource(R.string.exercise_not_added), style = MaterialTheme.typography.bodySmall)
                 }
@@ -222,9 +238,17 @@ private fun SummaryCard(summary: DaySummary, onSetGoal: () -> Unit) {
     }
 }
 
+/** The round button at the bottom of the diary, which stays in place while the day scrolls under it. */
+@Composable
+private fun AddButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    LargeFloatingActionButton(onClick = onClick, modifier = modifier, shape = CircleShape) {
+        Icon(Icons.Default.Add, stringResource(R.string.add_entry), Modifier.size(36.dp))
+    }
+}
+
 /** The news that today is a fever day, with what it adds to the day's calories. */
 @Composable
-private fun Fever(bonus: Int) {
+private fun Fever(bonus: Int, counting: Counting) {
     Surface(
         modifier = Modifier.neonBorder(),
         color = MaterialTheme.colorScheme.tertiaryContainer,
@@ -233,14 +257,14 @@ private fun Fever(bonus: Int) {
     ) {
         Column(Modifier.fillMaxWidth().padding(12.dp)) {
             Text(stringResource(R.string.fever_title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.fever_banner, bonus.grouped(appLocale())), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(if (counting == Counting.POINTS) R.string.fever_banner_points else R.string.fever_banner, bonus.grouped(appLocale())), style = MaterialTheme.typography.bodyLarge)
         }
     }
 }
 
 /** The warning that more has been eaten than the day's goal allows: a sign and words, in the colours for a fault. */
 @Composable
-private fun OverGoal(over: Int) {
+private fun OverGoal(over: Int, counting: Counting) {
     Surface(
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -252,7 +276,7 @@ private fun OverGoal(over: Int) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Default.Warning, contentDescription = null)
-            Text(stringResource(R.string.over_goal, over.grouped(appLocale())), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(if (counting == Counting.POINTS) R.string.over_goal_points else R.string.over_goal, over.grouped(appLocale())), style = MaterialTheme.typography.bodyLarge)
         }
     }
 }
@@ -271,7 +295,13 @@ private fun Budget(summary: DaySummary, onSetGoal: () -> Unit) {
         Column {
             Text(abs(remaining).grouped(locale), style = MaterialTheme.typography.displayMedium)
             Text(
-                stringResource(if (remaining >= 0) R.string.kcal_left else R.string.kcal_over),
+                stringResource(
+                    when {
+                        summary.counting == Counting.POINTS -> if (remaining >= 0) R.string.points_left else R.string.points_over
+                        remaining >= 0 -> R.string.kcal_left
+                        else -> R.string.kcal_over
+                    },
+                ),
                 style = MaterialTheme.typography.titleMedium,
             )
         }
@@ -305,12 +335,14 @@ private fun Figure(@StringRes label: Int, value: String) {
 private fun FoodSection(
     meal: Meal,
     entries: List<FoodEntry>,
-    onAdd: () -> Unit,
+    counting: Counting,
     onEdit: (FoodEntry) -> Unit,
+    onMove: (FoodEntry, Meal) -> Unit,
 ) {
     val locale = appLocale()
     val name = stringResource(meal.label)
-    Section(name, entries.sumOf { it.kcal }, stringResource(R.string.add_food_to, name), onAdd) {
+    val points = counting == Counting.POINTS
+    Section(name, entries.sumOf { if (points) it.points else it.kcal }, counting) {
         entries.forEach { entry ->
             val amount = entry.amount.short(locale)
             val detail = when (entry.unit) {
@@ -320,34 +352,50 @@ private fun FoodSection(
                 FoodUnit.GRAM -> stringResource(R.string.grams_value, amount)
                 FoodUnit.MILLILITER -> stringResource(R.string.milliliters_value, amount)
             }
-            EntryRow(entry.name, detail, entry.kcal) { onEdit(entry) }
+            // Holding a food down offers the other meals to move it to.
+            var moving by remember(entry.id) { mutableStateOf(false) }
+            Box {
+                EntryRow(entry.name, detail, (if (points) entry.points else entry.kcal).counted(counting), onLongClick = { moving = true }) { onEdit(entry) }
+                DropdownMenu(expanded = moving, onDismissRequest = { moving = false }) {
+                    Text(
+                        stringResource(R.string.move_to),
+                        Modifier.padding(horizontal = 12.dp, vertical = 8.dp).semantics { heading() },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Meal.entries.filter { it != meal }.forEach { other ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(other.label), style = MaterialTheme.typography.bodyLarge) },
+                            onClick = { moving = false; onMove(entry, other) },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("move_${other.name}"),
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun ExerciseSection(entries: List<ExerciseEntry>, onAdd: () -> Unit, onEdit: (ExerciseEntry) -> Unit) {
-    Section(
-        title = stringResource(R.string.exercise),
-        total = entries.sumOf { it.kcal },
-        addLabel = stringResource(R.string.add_exercise),
-        onAdd = onAdd,
-    ) {
+private fun ExerciseSection(entries: List<ExerciseEntry>, counting: Counting, onEdit: (ExerciseEntry) -> Unit) {
+    // In points, exercise is worth what its calories are, as in the day's summary.
+    fun counted(kcal: Int) = if (counting == Counting.POINTS) Points.fromKcal(kcal) else kcal
+    Section(stringResource(R.string.exercise), counted(entries.sumOf { it.kcal }), counting) {
         entries.forEach { entry ->
             val minutes = entry.minutes?.let { stringResource(R.string.minutes_short, it) }
-            EntryRow(exerciseTitle(entry), minutes, entry.kcal) { onEdit(entry) }
+            EntryRow(exerciseTitle(entry), minutes, counted(entry.kcal).counted(counting)) { onEdit(entry) }
         }
     }
 }
 
 @Composable
-private fun Section(title: String, total: Int, addLabel: String, onAdd: () -> Unit, rows: @Composable () -> Unit) {
+private fun Section(title: String, total: Int, counting: Counting, rows: @Composable () -> Unit) {
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -357,24 +405,27 @@ private fun Section(title: String, total: Int, addLabel: String, onAdd: () -> Un
             )
             if (total > 0) {
                 Text(
-                    stringResource(R.string.kcal_value, total.grouped(appLocale())),
-                    Modifier.padding(end = 12.dp),
+                    total.counted(counting),
                     style = MaterialTheme.typography.titleMedium,
                 )
             }
-            FilledTonalIconButton(onClick = onAdd) { Icon(Icons.Default.Add, addLabel) }
         }
         rows()
     }
 }
 
 @Composable
-private fun EntryRow(name: String, detail: String?, kcal: Int, onClick: () -> Unit) {
+private fun EntryRow(name: String, detail: String?, value: String, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = stringResource(R.string.edit), onClick = onClick)
+            .combinedClickable(
+                onClickLabel = stringResource(R.string.edit),
+                onLongClickLabel = if (onLongClick != null) stringResource(R.string.move) else null,
+                onLongClick = onLongClick,
+                onClick = onClick,
+            )
             .heightIn(min = 48.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -390,7 +441,7 @@ private fun EntryRow(name: String, detail: String?, kcal: Int, onClick: () -> Un
             }
         }
         Text(
-            stringResource(R.string.kcal_value, kcal.grouped(appLocale())),
+            value,
             Modifier.padding(start = 12.dp),
             textAlign = TextAlign.End,
             style = MaterialTheme.typography.bodyLarge,

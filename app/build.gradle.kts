@@ -37,8 +37,8 @@ android {
         applicationId = "com.kalorisparare.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 8
-        versionName = "1.1.0"
+        versionCode = 9
+        versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -64,6 +64,9 @@ android {
             signingConfig = signingConfigs.findByName("release")
         }
     }
+
+    // The user can choose the app's language, so every language stays in what is installed.
+    bundle { language { enableSplit = false } }
 
     buildFeatures {
         compose = true

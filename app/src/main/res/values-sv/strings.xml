@@ -33,7 +33,6 @@
     <string name="no_goal_title">Sätt ett dagligt mål</string>
     <string name="no_goal_body">Få ett förslag utifrån din kropp och vardag, eller välj en egen siffra.</string>
     <string name="set_goal">Sätt mål</string>
-    <string name="add_food_to">Lägg till mat i %1$s</string>
     <string name="add_food">Lägg till mat</string>
     <string name="edit_food">Ändra mat</string>
     <string name="food_name">Mat</string>

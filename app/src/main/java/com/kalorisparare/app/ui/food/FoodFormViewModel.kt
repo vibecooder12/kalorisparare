@@ -11,6 +11,7 @@ import com.kalorisparare.app.data.Repository
 import com.kalorisparare.app.data.SavedFood
 import com.kalorisparare.app.domain.FoodUnit
 import com.kalorisparare.app.domain.MAX_ENTRY_KCAL
+import com.kalorisparare.app.domain.Points
 import com.kalorisparare.app.domain.UnitMacros
 import com.kalorisparare.app.domain.maxMacroGrams
 import com.kalorisparare.app.domain.toDecimalOrNull
@@ -38,13 +39,19 @@ data class FoodDraft(
     val unit: FoodUnit,
     val kcal: String,
     val amount: String,
-    val meal: Meal,
+    /** Null until the user has chosen one. */
+    val meal: Meal?,
     val remember: Boolean,
     val protein: String = "",
     val carbs: String = "",
     val fat: String = "",
     /** How many grams or ml one portion is, for counting a product's calories per 100 to a portion. */
     val portionSize: String = "",
+    val saturatedFat: String = "",
+    val sugar: String = "",
+    val fiber: String = "",
+    /** True for a food that costs no points. */
+    val zeroPoint: Boolean = false,
 )
 
 /** How the food form ended. */
@@ -71,6 +78,11 @@ data class FoodFormState(
     val savedFoods: List<SavedFood> = emptyList(),
     val failed: Boolean = false,
     val result: FoodFormResult? = null,
+    /**
+     * Points per calorie that the food came with, or null when its points are counted from what is typed. A dish
+     * from a recipe has them.
+     */
+    val pointsPerKcal: Double? = null,
 ) {
     /** The typed calories, or null if they can't be used. */
     val kcalValue: Int? get() = draft?.run { kcal.toIntIn(0..unit.maxKcal) }
@@ -106,10 +118,28 @@ data class FoodFormState(
     val proteinOk: Boolean get() = grams(draft?.protein, draft?.unit)?.isNaN() != true
     val carbsOk: Boolean get() = grams(draft?.carbs, draft?.unit)?.isNaN() != true
     val fatOk: Boolean get() = grams(draft?.fat, draft?.unit)?.isNaN() != true
+    val saturatedFatOk: Boolean get() = grams(draft?.saturatedFat, draft?.unit)?.isNaN() != true
+    val sugarOk: Boolean get() = grams(draft?.sugar, draft?.unit)?.isNaN() != true
+    val fiberOk: Boolean get() = grams(draft?.fiber, draft?.unit)?.isNaN() != true
 
     /** The typed macros, per portion or per 100 g or ml like the calories. Null when none is given. */
     val macros: UnitMacros?
-        get() = draft?.run { UnitMacros(grams(protein, unit), grams(carbs, unit), grams(fat, unit)).orNull() }
+        get() = draft?.run {
+            UnitMacros(
+                grams(protein, unit), grams(carbs, unit), grams(fat, unit),
+                grams(saturatedFat, unit), grams(sugar, unit), grams(fiber, unit),
+            ).orNull()
+        }
+
+    /** What the entry costs in points, or null until the calories and the amount are usable. */
+    val points: Int?
+        get() {
+            val draft = draft ?: return null
+            val kcal = total ?: return null
+            val amount = amountValue ?: return null
+            if (!proteinOk || !saturatedFatOk || !sugarOk || !fiberOk) return null
+            return Points.raw(kcal, macros?.total(amount, draft.unit), draft.zeroPoint, pointsPerKcal).roundToInt()
+        }
 
     /** False when the total is more than one entry may hold. */
     val totalOk: Boolean get() = total.let { it != null && it <= MAX_ENTRY_KCAL }
@@ -121,6 +151,7 @@ data class FoodFormState(
     val alreadySaved: Boolean
         get() = match.let {
             it != null && it.unitKcal == kcalValue && it.unit == draft?.unit && it.unitMacros == macros &&
+                it.zeroPoint == draft?.zeroPoint &&
                 (prefill?.barcode == null || prefill.barcode == it.barcode)
         }
 
@@ -133,15 +164,23 @@ data class FoodFormState(
         }
 
     val canSave: Boolean
-        get() = draft?.name?.isNotBlank() == true && totalOk && proteinOk && carbsOk && fatOk && portionSizeOk
+        get() = draft?.name?.isNotBlank() == true && totalOk && proteinOk && carbsOk && fatOk && portionSizeOk &&
+            saturatedFatOk && sugarOk && fiberOk &&
+            (forRecipe || draft.meal != null)
 }
 
 /** An ingredient as the form works with it: a diary entry, on the day and meal that the form carries along. */
-fun RecipeIngredient.toEntry(date: LocalDate, meal: Meal) =
-    FoodEntry(id, date, meal, name, unitKcal, amount, unit, kcal, unitProtein, unitCarbs, unitFat)
+fun RecipeIngredient.toEntry(date: LocalDate, meal: Meal?) =
+    FoodEntry(
+        id, date, meal ?: Meal.BREAKFAST, name, unitKcal, amount, unit, kcal, unitProtein, unitCarbs, unitFat,
+        unitSaturatedFat, unitSugar, unitFiber, zeroPoint,
+    )
 
 fun FoodEntry.toIngredient(recipeId: Long) =
-    RecipeIngredient(id, recipeId, name, unitKcal, amount, unit, kcal, unitProtein, unitCarbs, unitFat)
+    RecipeIngredient(
+        id, recipeId, name, unitKcal, amount, unit, kcal, unitProtein, unitCarbs, unitFat,
+        unitSaturatedFat, unitSugar, unitFiber, zeroPoint,
+    )
 
 private fun String.toPortionSize(): Double? = toDecimalOrNull()?.takeIf { it > 0 && it <= FoodUnit.GRAM.maxAmount }
 
@@ -157,7 +196,12 @@ class FoodFormViewModel(
     private val locale: Locale,
 ) : ViewModel() {
     private val _state =
-        MutableStateFlow(FoodFormState(editing = key.entryId != null, prefill = key.prefill, forRecipe = key.recipeId != null))
+        MutableStateFlow(
+            FoodFormState(
+                editing = key.entryId != null, prefill = key.prefill, forRecipe = key.recipeId != null,
+                pointsPerKcal = key.prefill?.pointsPerKcal,
+            ),
+        )
     val state: StateFlow<FoodFormState> = _state
 
     private var existing: FoodEntry? = null
@@ -176,7 +220,11 @@ class FoodFormViewModel(
                 }
                 existing = entry
                 _state.update {
-                    if (entry == null) it.copy(result = FoodFormResult.Gone) else it.copy(draft = restored ?: draftOf(entry))
+                    if (entry == null) {
+                        it.copy(result = FoodFormResult.Gone)
+                    } else {
+                        it.copy(draft = restored ?: draftOf(entry), pointsPerKcal = entry.pointsPerKcal)
+                    }
                 }
             }
         }
@@ -194,6 +242,10 @@ class FoodFormViewModel(
             protein = grams(macros?.protein),
             carbs = grams(macros?.carbs),
             fat = grams(macros?.fat),
+            saturatedFat = grams(macros?.saturatedFat),
+            sugar = grams(macros?.sugar),
+            fiber = grams(macros?.fiber),
+            zeroPoint = entry?.zeroPoint ?: prefill?.zeroPoint ?: false,
             name = entry?.name ?: prefill?.name ?: "",
             unit = entry?.unit ?: prefill?.unit ?: FoodUnit.PORTION,
             kcal = (entry?.unitKcal ?: prefill?.unitKcal)?.toString() ?: "",
@@ -225,6 +277,10 @@ class FoodFormViewModel(
     fun setProtein(grams: String) = edit { it.copy(protein = grams) }
     fun setCarbs(grams: String) = edit { it.copy(carbs = grams) }
     fun setFat(grams: String) = edit { it.copy(fat = grams) }
+    fun setSaturatedFat(grams: String) = edit { it.copy(saturatedFat = grams) }
+    fun setSugar(grams: String) = edit { it.copy(sugar = grams) }
+    fun setFiber(grams: String) = edit { it.copy(fiber = grams) }
+    fun setZeroPoint(zero: Boolean) = edit { it.copy(zeroPoint = zero) }
     fun setMeal(meal: Meal) = edit { it.copy(meal = meal) }
     fun setRemember(remember: Boolean) = edit { it.copy(remember = remember) }
 
@@ -246,6 +302,7 @@ class FoodFormViewModel(
             return draft.copy(
                 kcal = prefill.portionKcal.toString(),
                 protein = grams(exact?.protein), carbs = grams(exact?.carbs), fat = grams(exact?.fat),
+                saturatedFat = grams(exact?.saturatedFat), sugar = grams(exact?.sugar), fiber = grams(exact?.fiber),
             )
         }
         return draft.copy(
@@ -253,6 +310,9 @@ class FoodFormViewModel(
             protein = scaled(prefill.macros?.protein),
             carbs = scaled(prefill.macros?.carbs),
             fat = scaled(prefill.macros?.fat),
+            saturatedFat = scaled(prefill.macros?.saturatedFat),
+            sugar = scaled(prefill.macros?.sugar),
+            fiber = scaled(prefill.macros?.fiber),
         )
     }
 
@@ -276,7 +336,10 @@ class FoodFormViewModel(
             // The same goes for the macros that came with the calories.
             if (!sameBasis && prefill?.macros != null) {
                 val macros = prefill.macros.takeIf { unit.basis == prefill.unit.basis }
-                changed.copy(protein = grams(macros?.protein), carbs = grams(macros?.carbs), fat = grams(macros?.fat))
+                changed.copy(
+                    protein = grams(macros?.protein), carbs = grams(macros?.carbs), fat = grams(macros?.fat),
+                    saturatedFat = grams(macros?.saturatedFat), sugar = grams(macros?.sugar), fiber = grams(macros?.fiber),
+                )
             } else {
                 changed
             }
@@ -293,10 +356,17 @@ class FoodFormViewModel(
     }
 
     /** Fills in the form from a saved food. */
-    fun pick(food: SavedFood) = edit {
+    fun pick(food: SavedFood) {
+        _state.update { it.copy(pointsPerKcal = food.pointsPerKcal) }
+        fill(food)
+    }
+
+    private fun fill(food: SavedFood) = edit {
         it.copy(
             name = food.name, unit = food.unit, kcal = food.unitKcal.toString(), amount = food.amount.short(locale),
             protein = grams(food.unitProtein), carbs = grams(food.unitCarbs), fat = grams(food.unitFat),
+            saturatedFat = grams(food.unitSaturatedFat), sugar = grams(food.unitSugar), fiber = grams(food.unitFiber),
+            zeroPoint = food.zeroPoint,
         )
     }
 
@@ -318,7 +388,8 @@ class FoodFormViewModel(
         val entry = FoodEntry(
             id = existing?.id ?: 0,
             date = existing?.date ?: key.date,
-            meal = draft.meal,
+            // An ingredient belongs to no meal; the table of diary entries wants one all the same.
+            meal = draft.meal ?: if (key.recipeId != null) Meal.BREAKFAST else return,
             name = draft.name.trim(),
             unitKcal = unitKcal,
             amount = amount,
@@ -327,6 +398,11 @@ class FoodFormViewModel(
             unitProtein = state.macros?.protein,
             unitCarbs = state.macros?.carbs,
             unitFat = state.macros?.fat,
+            unitSaturatedFat = state.macros?.saturatedFat,
+            unitSugar = state.macros?.sugar,
+            unitFiber = state.macros?.fiber,
+            zeroPoint = draft.zeroPoint,
+            pointsPerKcal = state.pointsPerKcal,
         )
         finish(FoodFormResult.Saved(entry.date)) {
             if (key.recipeId != null) {

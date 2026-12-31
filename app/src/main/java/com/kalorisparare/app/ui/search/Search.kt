@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.kalorisparare.app.data.Meal
+import com.kalorisparare.app.domain.Counting
 import com.kalorisparare.app.ui.appLocale
 import com.kalorisparare.app.ui.food.FoodForm
 import com.kalorisparare.app.ui.food.Lookup
@@ -28,7 +29,7 @@ import java.time.LocalDate
 @Serializable
 data class Search(
     @Serializable(with = DateSerializer::class) val date: LocalDate,
-    val meal: Meal,
+    val meal: Meal?,
     val query: String = "",
     /** Set when the food is for an ingredient of that recipe. */
     val recipeId: Long? = null,
@@ -53,8 +54,10 @@ fun EntryProviderScope<NavKey>.searchEntries(shell: Shell) {
             }
         }
 
+        val counting by shell.container.settings.counting.collectAsStateWithLifecycle(Counting.CALORIES)
         SearchScreen(
             state = state,
+            points = counting == Counting.POINTS,
             onQuery = viewModel::setQuery,
             onSubmit = viewModel::submit,
             onPick = { shell.navigator.open(FoodForm(key.date, key.meal, recipeId = key.recipeId, prefill = it.toPrefill())) },

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_meal_help">Logga mat i dagboken: skriv, sök, skanna eller välj ett recept</string>
+    <string name="add_recipe_help">Sätt ihop en rätt av ingredienser</string>
+    <string name="add_exercise_help">Logga ett pass och vad det förbrände</string>
+    <string name="move_to">Flytta till</string>
+    <string name="move">Flytta</string>
+    <string name="moved_to">%1$s flyttad till %2$s</string>
+    <string name="color">Färg</string>
+    <string name="color_green">Grön</string>
+    <string name="color_red">Röd</string>
+    <string name="color_orange">Orange</string>
+    <string name="color_pink">Rosa</string>
+    <string name="color_purple">Lila</string>
+    <string name="color_blue">Blå</string>
+    <string name="language">Språk</string>
+    <string name="language_system">Samma som telefonen</string>
+</resources>

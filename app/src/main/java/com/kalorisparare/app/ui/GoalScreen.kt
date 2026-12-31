@@ -45,6 +45,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kalorisparare.app.R
+import com.kalorisparare.app.domain.Counting
+import com.kalorisparare.app.domain.Points
+import androidx.compose.ui.platform.testTag
 import com.kalorisparare.app.data.WeightEntry
 import com.kalorisparare.app.domain.ActivityLevel
 import com.kalorisparare.app.domain.GoalCalculator
@@ -85,6 +88,7 @@ fun GoalScreen(
     onSettings: () -> Unit,
     onLogWeight: () -> Unit,
     onMacroGoal: () -> Unit,
+    counting: Counting = Counting.CALORIES,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
@@ -92,7 +96,7 @@ fun GoalScreen(
         state?.let {
             GoalForm(
                 it, macroPreset, fever, viewModel::edit, viewModel::save, viewModel::takeOffer, viewModel::keepGoal,
-                onLogWeight, onMacroGoal,
+                onLogWeight, onMacroGoal, counting,
             )
         }
     }
@@ -110,6 +114,7 @@ private fun GoalForm(
     onKeepGoal: () -> Unit,
     onLogWeight: () -> Unit,
     onMacroGoal: () -> Unit,
+    counting: Counting,
 ) {
     val locale = appLocale()
     val draft = state.draft
@@ -233,6 +238,10 @@ private fun GoalForm(
             Switch(checked = draft.exerciseAdds, onCheckedChange = null)
         }
 
+        // In points, the budget follows the calorie goal: this is what the goal above gives.
+        val goalKcal = state.goal
+        if (counting == Counting.POINTS && goalKcal != null) PointsBudget(goalKcal)
+
         Button(onClick = onSave, enabled = state.goal != null, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.save_goal))
         }
@@ -334,6 +343,31 @@ private fun OfferCard(offer: SuggestedGoal, goalInForce: Int, onTake: () -> Unit
 @Composable
 private fun Label(@StringRes text: Int) {
     Text(stringResource(text), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+}
+
+/** The points a day that a calorie goal of [goalKcal] gives, with how they are counted. */
+@Composable
+private fun PointsBudget(goalKcal: Int) {
+    val locale = appLocale()
+    Card(Modifier.fillMaxWidth().testTag("points_budget")) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.points_budget_title), style = MaterialTheme.typography.titleSmall)
+            Text(
+                stringResource(R.string.points_per_day, Points.budget(goalKcal).grouped(locale)),
+                style = MaterialTheme.typography.headlineMedium,
+            )
+            Text(
+                stringResource(
+                    R.string.points_budget_help,
+                    goalKcal.grouped(locale),
+                    Points.ZERO_FOOD_KCAL.grouped(locale),
+                    Points.KCAL_PER_POINT.toInt().grouped(locale),
+                    Points.MINIMUM_BUDGET.grouped(locale),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
 }
 
 @Composable

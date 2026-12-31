@@ -14,6 +14,7 @@ import com.kalorisparare.app.R
 import com.kalorisparare.app.data.Meal
 import com.kalorisparare.app.data.Product
 import com.kalorisparare.app.data.SavedFood
+import com.kalorisparare.app.domain.Counting
 import com.kalorisparare.app.domain.FoodUnit
 import com.kalorisparare.app.domain.UnitMacros
 import com.kalorisparare.app.ui.appLocale
@@ -31,7 +32,7 @@ import java.time.LocalDate
  * The form for a food entry, as a bottom sheet.
  *
  * @property date the day the entry is logged on.
- * @property meal the meal that is chosen when the form opens.
+ * @property meal the meal that is chosen when the form opens, or null when the user is to choose one in the form.
  * @property entryId the entry to change, or null to add a new one.
  * @property prefill what a search or a scan found, for a new entry.
  * @property recipeId set when the form is for an ingredient of that recipe instead of the diary. [entryId] is then
@@ -40,7 +41,7 @@ import java.time.LocalDate
 @Serializable
 data class FoodForm(
     @Serializable(with = DateSerializer::class) val date: LocalDate,
-    val meal: Meal,
+    val meal: Meal?,
     val entryId: Long? = null,
     val prefill: FoodPrefill? = null,
     val recipeId: Long? = null,
@@ -67,6 +68,10 @@ data class FoodPrefill(
     /** What one portion of [servingAmount] holds when that is known exactly, and not only through the figures per 100. */
     val portionKcal: Int? = null,
     val portionMacros: UnitMacros? = null,
+    /** True for a food that costs no points. */
+    val zeroPoint: Boolean = false,
+    /** Points per calorie, for a food whose points are given instead of counted: a dish from a recipe. */
+    val pointsPerKcal: Double? = null,
 )
 
 fun Product.toPrefill() = FoodPrefill(
@@ -78,16 +83,21 @@ fun Product.toPrefill() = FoodPrefill(
     packageAmount = packageAmount,
     barcode = barcode,
     macros = macrosPer100,
+    zeroPoint = zeroPoint,
 )
 
 fun SavedFood.toPrefill() =
-    FoodPrefill(name = name, unitKcal = unitKcal, unit = unit, amount = amount, barcode = barcode, macros = unitMacros)
+    FoodPrefill(
+        name = name, unitKcal = unitKcal, unit = unit, amount = amount, barcode = barcode, macros = unitMacros,
+        zeroPoint = zeroPoint, pointsPerKcal = pointsPerKcal,
+    )
 
 fun EntryProviderScope<NavKey>.foodEntries(shell: Shell) {
     entry<FoodForm>(metadata = BottomSheetSceneStrategy.sheet()) { key ->
         val repository = shell.container.repository
         val locale = appLocale()
         val viewModel = viewModel { FoodFormViewModel(createSavedStateHandle(), key, repository, locale) }
+        val counting by shell.container.settings.counting.collectAsStateWithLifecycle(Counting.CALORIES)
         // Typed text has to come back at once, or the keyboard and the field disagree about what it says.
         val state by viewModel.state.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
 
@@ -123,6 +133,7 @@ fun EntryProviderScope<NavKey>.foodEntries(shell: Shell) {
         FoodSheet(
             state = state,
             viewModel = viewModel,
+            counting = counting,
             onSearch = { meal, name -> shell.navigator.open(Search(key.date, meal, name, key.recipeId)) },
             onScan = { meal -> shell.navigator.open(Scan(key.date, meal, key.recipeId)) },
             onRecipes = { meal -> shell.navigator.open(Recipes(key.date, meal)) },

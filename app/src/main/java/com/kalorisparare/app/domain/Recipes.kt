@@ -35,6 +35,15 @@ data class RecipeWithIngredients(val recipe: Recipe, val ingredients: List<Recip
     /** Per 100 g of the finished dish. Null without a weight. */
     val kcalPer100: Int? get() = grams?.takeIf { it > 0 }?.let { (kcal * 100 / it).roundToInt() }
 
+    /**
+     * What the dish costs in points for each of its calories: the sum of what its ingredients cost, so that those
+     * that cost nothing stay free in the dish. Null for a dish without calories.
+     */
+    val pointsPerKcal: Double? get() = kcal.takeIf { it > 0 }?.let { ingredients.sumOf { it.rawPoints } / it }
+
+    /** What one portion costs in points. */
+    val pointsPerPortion: Int get() = (ingredients.sumOf { it.rawPoints } / recipe.portions).roundToInt()
+
     /** True when there is something to log. */
     val usable: Boolean get() = ingredients.isNotEmpty()
 

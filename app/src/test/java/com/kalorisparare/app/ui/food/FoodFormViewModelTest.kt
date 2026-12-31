@@ -38,6 +38,18 @@ class FoodFormViewModelTest {
         assertEquals(FoodDraft("", FoodUnit.PORTION, "", "1", Meal.LUNCH, remember = false), draft)
     }
 
+    @Test fun `a form opened without a meal cannot be saved until one is chosen`() = runBlocking {
+        val viewModel = viewModel(FoodForm(day, null))
+        viewModel.ready()
+        viewModel.setName("Gröt"); viewModel.setKcal("250")
+        assertFalse(viewModel.state.value.canSave)
+        viewModel.setMeal(Meal.DINNER)
+        assertTrue(viewModel.state.value.canSave)
+        viewModel.save()
+        viewModel.state.await { it.result != null }
+        assertEquals(Meal.DINNER, diary.dao.foodEntries.single().meal)
+    }
+
     @Test fun `saving logs the entry on the form's day and tells which day to show`() = runBlocking {
         val viewModel = viewModel()
         viewModel.setName(" Pasta ")

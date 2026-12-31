@@ -31,4 +31,7 @@
     <string name="recipe_delete">Ta bort receptet</string>
     <string name="recipe_deleted">Receptet togs bort</string>
     <string name="developer_on">Utvecklarläget är på</string>
+    <string name="add_entry">Lägg till</string>
+    <string name="add_meal">Måltid</string>
+    <string name="choose_meal">Vilken måltid?</string>
 </resources>

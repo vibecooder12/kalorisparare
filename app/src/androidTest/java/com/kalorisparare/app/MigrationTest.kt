@@ -189,6 +189,36 @@ class MigrationTest {
         assertTrue(after.getValue("recipe_ingredient").isEmpty())
     }
 
+    @Test fun everyRowOfVersion5IsKeptInVersion6AndCostsPointsAsCountedFromItsCalories() {
+        createVersion2()
+        legacyWeight = { 82.5 }
+        migrateToVersion3()
+        helper.runMigrationsAndValidate(file, 5, true).close()
+        val tables = listOf("food_entry", "exercise_entry", "saved_food", "goal_change", "weight_entry", "recipe", "recipe_ingredient")
+        val before = stored { db -> tables.associateWith { db.rows(it) } }
+        helper.runMigrationsAndValidate(file, 6, true).close()
+        val after = stored { db -> tables.associateWith { db.rows(it) } }
+
+        val nutrients = setOf("unitSaturatedFat", "unitSugar", "unitFiber")
+        val added = mapOf(
+            "food_entry" to nutrients + "zeroPoint" + "pointsPerKcal",
+            "saved_food" to nutrients + "zeroPoint" + "pointsPerKcal",
+        )
+        assertTrue(before.getValue("food_entry").isNotEmpty())
+        for (table in tables) {
+            val rows = before.getValue(table)
+            if (rows.isEmpty()) continue
+            val columns = rows.first().keys
+            assertEquals(table, rows, after.getValue(table).map { row -> row.filterKeys { it in columns } })
+            assertEquals(table, added[table].orEmpty(), after.getValue(table).first().keys - columns)
+            // No food is free and none has figures that it did not have: the points are counted from the calories.
+            for (row in after.getValue(table)) {
+                if ("zeroPoint" in row) assertEquals(table, 0L, row["zeroPoint"])
+                for (column in nutrients + "pointsPerKcal") if (column in row) assertEquals(table, null, row[column])
+            }
+        }
+    }
+
     @Test fun theDiaryOfVersion2OpensInTheAppWithItsWeight() = runBlocking {
         createVersion2()
         settings.edit {

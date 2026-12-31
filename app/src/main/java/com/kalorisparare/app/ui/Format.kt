@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import com.kalorisparare.app.R
+import com.kalorisparare.app.domain.Counting
 import com.kalorisparare.app.domain.toDecimalOrNull
 import java.text.NumberFormat
 import java.util.Locale
@@ -15,6 +16,11 @@ fun appLocale(): Locale {
     val shown = Locale.forLanguageTag(stringResource(R.string.locale_tag))
     return if (device.language == shown.language) device else shown
 }
+
+/** The number with what it is counted in: "1 250 kcal", or "42 p" when the user counts in points. */
+@Composable
+fun Int.counted(counting: Counting): String =
+    stringResource(if (counting == Counting.POINTS) R.string.points_value else R.string.kcal_value, grouped(appLocale()))
 
 fun Int.grouped(locale: Locale): String = NumberFormat.getIntegerInstance(locale).format(this)
 

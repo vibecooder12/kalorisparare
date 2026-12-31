@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.kalorisparare.app.domain.Counting
 import com.kalorisparare.app.domain.MacroPreset
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -19,6 +20,28 @@ import java.io.IOException
 
 /** How the app should look: like the rest of the phone, or always light or always dark. */
 enum class ThemeChoice { SYSTEM, LIGHT, DARK }
+
+/**
+ * The language of the app: the phone's, or one that the user chose for this app. Stored by name: keep the names.
+ *
+ * @property tag the language, or null for the phone's.
+ */
+enum class LanguageChoice(val tag: String?) { SYSTEM(null), SWEDISH("sv"), ENGLISH("en") }
+
+/**
+ * The colour the app is drawn in, in its light and its dark theme alike. Stored by name: keep the names.
+ *
+ * @property hue how far the green theme's colours are turned, in degrees of OKLCH hue.
+ * @property chroma how much stronger the colours are than the green theme's.
+ */
+enum class AppColor(val hue: Double, val chroma: Double) {
+    GREEN(0.0, 1.0),
+    RED(-135.0, 1.9),
+    ORANGE(-108.0, 1.5),
+    PINK(-165.0, 1.6),
+    PURPLE(140.0, 1.5),
+    BLUE(95.0, 1.5),
+}
 
 private val Context.appSettingsFile: DataStore<Preferences> by preferencesDataStore(
     name = "app_settings",
@@ -41,6 +64,45 @@ class AppSettings(private val file: DataStore<Preferences>) {
         .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
         .map { stored -> ThemeChoice.entries.firstOrNull { it.name == stored[themeKey] } ?: ThemeChoice.SYSTEM }
         .distinctUntilChanged()
+
+    private val languageKey = stringPreferencesKey("language")
+
+    /** The language the user chose, and [LanguageChoice.SYSTEM] until they have chosen. */
+    val language: Flow<LanguageChoice> = file.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { stored -> LanguageChoice.entries.firstOrNull { it.name == stored[languageKey] } ?: LanguageChoice.SYSTEM }
+        .distinctUntilChanged()
+
+    /** @throws IOException if the choice can't be stored. */
+    suspend fun setLanguage(choice: LanguageChoice) {
+        file.edit { it[languageKey] = choice.name }
+    }
+
+    private val countingKey = stringPreferencesKey("counting")
+
+    /** What the diary is counted in, and [Counting.CALORIES] until the user chooses points. */
+    val counting: Flow<Counting> = file.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { stored -> Counting.entries.firstOrNull { it.name == stored[countingKey] } ?: Counting.CALORIES }
+        .distinctUntilChanged()
+
+    /** @throws IOException if the choice can't be stored. */
+    suspend fun setCounting(counting: Counting) {
+        file.edit { it[countingKey] = counting.name }
+    }
+
+    private val colorKey = stringPreferencesKey("color")
+
+    /** The colour the user chose, and [AppColor.GREEN] until they have chosen. */
+    val color: Flow<AppColor> = file.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { stored -> AppColor.entries.firstOrNull { it.name == stored[colorKey] } ?: AppColor.GREEN }
+        .distinctUntilChanged()
+
+    /** @throws IOException if the choice can't be stored. */
+    suspend fun setColor(color: AppColor) {
+        file.edit { it[colorKey] = color.name }
+    }
 
     private val macroKey = stringPreferencesKey("macro_preset")
     private val feverTestKey = booleanPreferencesKey("fever_test")

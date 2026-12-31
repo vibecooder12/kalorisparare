@@ -30,7 +30,7 @@ import java.time.LocalDate
  * @property date the day and [meal] that a chosen recipe is logged for.
  */
 @Serializable
-data class Recipes(@Serializable(with = DateSerializer::class) val date: LocalDate, val meal: Meal) : NavKey
+data class Recipes(@Serializable(with = DateSerializer::class) val date: LocalDate, val meal: Meal?) : NavKey
 
 /**
  * The screen where a recipe is put together. What is typed is stored as it is typed, so nothing is lost when
@@ -43,7 +43,7 @@ data class Recipes(@Serializable(with = DateSerializer::class) val date: LocalDa
 data class RecipeEditor(
     val id: Long,
     @Serializable(with = DateSerializer::class) val date: LocalDate,
-    val meal: Meal,
+    val meal: Meal?,
 ) : NavKey
 
 /**
@@ -58,11 +58,12 @@ fun RecipeWithIngredients.toPrefill(name: String): FoodPrefill {
             name = name, unitKcal = per100, unit = FoodUnit.GRAM, amount = portion, servingAmount = portion,
             macros = macrosPer100, startInPortions = true,
             portionKcal = kcalPerPortion.coerceAtMost(MAX_ENTRY_KCAL), portionMacros = macrosPerPortion,
+            pointsPerKcal = pointsPerKcal,
         )
     } else {
         FoodPrefill(
             name = name, unitKcal = kcalPerPortion.coerceAtMost(MAX_ENTRY_KCAL), unit = FoodUnit.PORTION, amount = 1.0,
-            macros = macrosPerPortion,
+            macros = macrosPerPortion, pointsPerKcal = pointsPerKcal,
         )
     }
 }
@@ -71,7 +72,9 @@ fun EntryProviderScope<NavKey>.recipeEntries(shell: Shell) {
     val navigator = shell.navigator
     entry<Recipes> { key ->
         val repository = shell.container.repository
-        val recipes by repository.recipes.collectAsStateWithLifecycle(null)
+        val all by repository.recipes.collectAsStateWithLifecycle(null)
+        // A recipe that was started and left without a name or an ingredient is not shown. The next new one uses it.
+        val recipes = all?.filter { it.usable || it.recipe.name.isNotBlank() }
         val scope = rememberCoroutineScope()
         val unnamed = stringResource(R.string.recipe_unnamed)
         val couldNotSave = stringResource(R.string.could_not_save)

@@ -23,6 +23,8 @@ import androidx.sqlite.SQLiteConnection
 import com.kalorisparare.app.domain.FoodUnit
 import com.kalorisparare.app.domain.GoalCalculator
 import com.kalorisparare.app.domain.Macros
+import com.kalorisparare.app.domain.Points
+import kotlin.math.roundToInt
 import com.kalorisparare.app.domain.UnitMacros
 import kotlinx.coroutines.flow.Flow
 import java.math.BigDecimal
@@ -36,6 +38,11 @@ enum class Meal { BREAKFAST, LUNCH, DINNER, SNACK }
  * @property kcal total for the entry, calculated from [unitKcal] and [amount].
  * @property unitProtein grams of protein in as much as [unitKcal] applies to; likewise [unitCarbs] and [unitFat].
  *   Null when not given, as in every entry from before version 4.
+ * @property unitSaturatedFat likewise, with [unitSugar] and [unitFiber]: what points are counted from. Null when not
+ *   given, as in every entry from before version 6.
+ * @property zeroPoint true for a food that costs no points.
+ * @property pointsPerKcal set when the entry's points are given per calorie instead of counted from its figures: a
+ *   dish from a recipe costs what its ingredients do.
  */
 @Entity(tableName = "food_entry", indices = [Index("date")])
 data class FoodEntry(
@@ -50,12 +57,24 @@ data class FoodEntry(
     val unitProtein: Double? = null,
     val unitCarbs: Double? = null,
     val unitFat: Double? = null,
+    val unitSaturatedFat: Double? = null,
+    val unitSugar: Double? = null,
+    val unitFiber: Double? = null,
+    @ColumnInfo(defaultValue = "0") val zeroPoint: Boolean = false,
+    val pointsPerKcal: Double? = null,
 ) {
-    /** Grams of protein, carbohydrates and fat per portion or per 100 g or ml, or null when none was given. */
-    val unitMacros: UnitMacros? get() = UnitMacros(unitProtein, unitCarbs, unitFat).orNull()
+    /** What is known of the food per portion or per 100 g or ml, or null when nothing was given. */
+    val unitMacros: UnitMacros?
+        get() = UnitMacros(unitProtein, unitCarbs, unitFat, unitSaturatedFat, unitSugar, unitFiber).orNull()
 
     /** The grams in the whole entry, or null when the entry has no macros. */
-    val macros: Macros? get() = unitMacros?.total(amount, unit)
+    val macros: Macros? get() = unitMacros?.takeIf { it.known }?.total(amount, unit)
+
+    /** What the entry costs in points, before rounding. */
+    val rawPoints: Double get() = Points.raw(kcal, unitMacros?.total(amount, unit), zeroPoint, pointsPerKcal)
+
+    /** What the entry costs in points. */
+    val points: Int get() = rawPoints.roundToInt()
 }
 
 /**
@@ -90,8 +109,14 @@ data class SavedFood(
     val unitProtein: Double? = null,
     val unitCarbs: Double? = null,
     val unitFat: Double? = null,
+    val unitSaturatedFat: Double? = null,
+    val unitSugar: Double? = null,
+    val unitFiber: Double? = null,
+    @ColumnInfo(defaultValue = "0") val zeroPoint: Boolean = false,
+    val pointsPerKcal: Double? = null,
 ) {
-    val unitMacros: UnitMacros? get() = UnitMacros(unitProtein, unitCarbs, unitFat).orNull()
+    val unitMacros: UnitMacros?
+        get() = UnitMacros(unitProtein, unitCarbs, unitFat, unitSaturatedFat, unitSugar, unitFiber).orNull()
 }
 
 /**
@@ -123,11 +148,19 @@ data class RecipeIngredient(
     val unitProtein: Double? = null,
     val unitCarbs: Double? = null,
     val unitFat: Double? = null,
+    val unitSaturatedFat: Double? = null,
+    val unitSugar: Double? = null,
+    val unitFiber: Double? = null,
+    @ColumnInfo(defaultValue = "0") val zeroPoint: Boolean = false,
 ) {
-    val unitMacros: UnitMacros? get() = UnitMacros(unitProtein, unitCarbs, unitFat).orNull()
+    val unitMacros: UnitMacros?
+        get() = UnitMacros(unitProtein, unitCarbs, unitFat, unitSaturatedFat, unitSugar, unitFiber).orNull()
 
     /** The grams in the ingredient, or null when it has no macros. */
-    val macros: Macros? get() = unitMacros?.total(amount, unit)
+    val macros: Macros? get() = unitMacros?.takeIf { it.known }?.total(amount, unit)
+
+    /** What the ingredient costs in points, before rounding. */
+    val rawPoints: Double get() = Points.raw(kcal, unitMacros?.total(amount, unit), zeroPoint, null)
 }
 
 @Entity(tableName = "goal_change")
@@ -158,6 +191,9 @@ class Converters {
 interface DiaryDao {
     @Query("SELECT * FROM food_entry WHERE date = :date ORDER BY id")
     fun foodOn(date: LocalDate): Flow<List<FoodEntry>>
+
+    @Query("SELECT * FROM food_entry WHERE date BETWEEN :from AND :to ORDER BY id")
+    fun foodBetween(from: LocalDate, to: LocalDate): Flow<List<FoodEntry>>
 
     @Query("SELECT * FROM exercise_entry WHERE date = :date ORDER BY id")
     fun exerciseOn(date: LocalDate): Flow<List<ExerciseEntry>>
@@ -227,6 +263,11 @@ interface DiaryDao {
                 unitProtein = entry.unitProtein,
                 unitCarbs = entry.unitCarbs,
                 unitFat = entry.unitFat,
+                unitSaturatedFat = entry.unitSaturatedFat,
+                unitSugar = entry.unitSugar,
+                unitFiber = entry.unitFiber,
+                zeroPoint = entry.zeroPoint,
+                pointsPerKcal = entry.pointsPerKcal,
             ),
         )
     }
@@ -259,6 +300,10 @@ interface DiaryDao {
 
     @Query("SELECT * FROM recipe_ingredient ORDER BY id")
     fun ingredients(): Flow<List<RecipeIngredient>>
+
+    /** A recipe that was started and left empty: without a name and without ingredients. */
+    @Query("SELECT id FROM recipe WHERE name = '' AND id NOT IN (SELECT recipeId FROM recipe_ingredient) LIMIT 1")
+    suspend fun emptyRecipeId(): Long?
 
     /** Returns the id of the new recipe. */
     @Insert suspend fun insertRecipe(recipe: Recipe): Long
@@ -345,7 +390,7 @@ class WeightsMigration(
         FoodEntry::class, ExerciseEntry::class, SavedFood::class, GoalChangeRow::class, WeightEntry::class,
         Recipe::class, RecipeIngredient::class,
     ],
-    version = 5,
+    version = 6,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = UnitsMigration::class),
         AutoMigration(from = 2, to = 3, spec = WeightsMigration::class),
@@ -353,6 +398,8 @@ class WeightsMigration(
         AutoMigration(from = 3, to = 4),
         // Version 5 has recipes and their ingredients, in two new tables.
         AutoMigration(from = 4, to = 5),
+        // Version 6 adds what points are counted from: saturated fat, sugar and fibre, and whether a food is free.
+        AutoMigration(from = 5, to = 6),
     ],
 )
 @TypeConverters(Converters::class)

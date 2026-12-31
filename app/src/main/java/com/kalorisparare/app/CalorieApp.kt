@@ -25,6 +25,7 @@ class CalorieApp : Application() {
             SwedishFoods { assets.open("livsmedel.tsv") },
             OpenFoodFacts(),
             feverTest = AppSettings(this).feverTest,
+            counting = AppSettings(this).counting,
         )
     }
 }

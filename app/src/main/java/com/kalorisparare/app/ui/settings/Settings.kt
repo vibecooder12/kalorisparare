@@ -34,6 +34,9 @@ fun EntryProviderScope<NavKey>.settingsEntries(shell: Shell) {
         SettingsScreen(
             state,
             onTheme = viewModel::setTheme,
+            onColor = viewModel::setColor,
+            onLanguage = viewModel::setLanguage,
+            onCounting = viewModel::setCounting,
             onFeverTest = viewModel::setFeverTest.takeIf { developer },
             onBack = shell.navigator::back,
             onVersionTap = {

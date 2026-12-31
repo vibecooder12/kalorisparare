@@ -1,5 +1,20 @@
 package com.kalorisparare.app.ui.settings
 
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import com.kalorisparare.app.ui.appColors
+import com.kalorisparare.app.data.AppColor
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Box
@@ -34,6 +49,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.kalorisparare.app.R
 import com.kalorisparare.app.data.ThemeChoice
+import com.kalorisparare.app.domain.Counting
+import com.kalorisparare.app.data.LanguageChoice
 import com.kalorisparare.app.ui.common.BackHeader
 
 @get:StringRes
@@ -51,30 +68,39 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onFeverTest: ((Boolean) -> Unit)? = null,
     onVersionTap: () -> Unit = {},
+    onColor: (AppColor) -> Unit = {},
+    onLanguage: (LanguageChoice) -> Unit = {},
+    onCounting: (Counting) -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize()) {
         BackHeader(stringResource(R.string.settings), onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            SectionTitle(R.string.theme)
-            Column(Modifier.selectableGroup()) {
-                ThemeChoice.entries.forEach { choice ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 56.dp)
-                            .selectable(state.theme == choice, role = Role.RadioButton) { onTheme(choice) }
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = state.theme == choice, onClick = null)
-                        Text(
-                            stringResource(choice.label),
-                            Modifier.padding(start = 16.dp),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    }
+            SectionTitle(R.string.counting)
+            val points = state.counting == Counting.POINTS
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .toggleable(points, role = Role.Switch) { onCounting(if (it) Counting.POINTS else Counting.CALORIES) }
+                    .testTag("points_mode")
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f).padding(end = 16.dp)) {
+                    Text(stringResource(R.string.points_mode), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.points_mode_help),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
+                Switch(checked = points, onCheckedChange = null)
             }
+            SectionTitle(R.string.theme)
+            Choices(ThemeChoice.entries, state.theme, { it.label }, onTheme)
+            SectionTitle(R.string.color)
+            ColorChoices(state.color, onColor)
+            SectionTitle(R.string.language)
+            Choices(LanguageChoice.entries, state.language, { it.label }, onLanguage)
             if (state.failed) {
                 Text(
                     stringResource(R.string.could_not_save),
@@ -112,6 +138,7 @@ fun SettingsScreen(
                 About(R.string.about_version_title, stringResource(R.string.about_version, appVersion()))
             }
             About(R.string.about_privacy_title, stringResource(R.string.about_privacy))
+            About(R.string.about_points_title, stringResource(R.string.about_points))
             About(
                 R.string.about_sources_title,
                 stringResource(R.string.about_food_sources),
@@ -124,6 +151,92 @@ fun SettingsScreen(
                 stringResource(R.string.about_licenses_parts),
                 stringResource(R.string.about_licenses_where),
             )
+        }
+    }
+}
+
+// A language is named in itself, so that it can be found by someone who does not read the one that shows.
+@get:StringRes
+private val LanguageChoice.label: Int
+    get() = when (this) {
+        LanguageChoice.SYSTEM -> R.string.language_system
+        LanguageChoice.SWEDISH -> R.string.language_swedish
+        LanguageChoice.ENGLISH -> R.string.language_english
+    }
+
+/** One row with a round mark for each choice, of which [chosen] is marked. */
+@Composable
+private fun <T> Choices(choices: List<T>, chosen: T?, label: (T) -> Int, onChoice: (T) -> Unit) {
+    Column(Modifier.selectableGroup()) {
+        choices.forEach { choice ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .selectable(chosen == choice, role = Role.RadioButton) { onChoice(choice) }
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = chosen == choice, onClick = null)
+                Text(
+                    stringResource(label(choice)),
+                    Modifier.padding(start = 16.dp),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+        }
+    }
+}
+
+@get:StringRes
+private val AppColor.label: Int
+    get() = when (this) {
+        AppColor.GREEN -> R.string.color_green
+        AppColor.RED -> R.string.color_red
+        AppColor.ORANGE -> R.string.color_orange
+        AppColor.PINK -> R.string.color_pink
+        AppColor.PURPLE -> R.string.color_purple
+        AppColor.BLUE -> R.string.color_blue
+    }
+
+/** One round sample for each colour, in the theme that shows now, with its name under it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColorChoices(chosen: AppColor?, onColor: (AppColor) -> Unit) {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        AppColor.entries.forEach { color ->
+            val sample = remember(color, dark) { appColors(color, dark) }
+            Column(
+                Modifier
+                    .clip(MaterialTheme.shapes.medium)
+                    .selectable(chosen == color, role = Role.RadioButton) { onColor(color) }
+                    .testTag("color_${color.name}")
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .background(sample.primary, CircleShape)
+                        .then(
+                            if (chosen == color) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                            else Modifier,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (chosen == color) Icon(Icons.Default.Check, contentDescription = null, tint = sample.onPrimary)
+                }
+                Text(
+                    stringResource(color.label),
+                    Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
         }
     }
 }

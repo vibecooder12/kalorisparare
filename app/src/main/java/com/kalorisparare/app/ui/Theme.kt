@@ -1,5 +1,9 @@
 package com.kalorisparare.app.ui
 
+import com.kalorisparare.app.data.AppColor
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.runtime.remember
+import androidx.compose.material3.ColorScheme
 import android.app.UiModeManager
 import android.content.Context
 import android.os.Build
@@ -72,11 +76,48 @@ private val DarkColors = darkColorScheme(
     outlineVariant = Color(0xFF424A45),
 )
 
+/**
+ * The app's colours in [color], dark or light. The other colours are the green ones turned to another hue, so a
+ * colour is as light or as dark as it is in the green theme. The warm third colour and the colour of errors are
+ * the same in every theme.
+ */
+fun appColors(color: AppColor, dark: Boolean): ColorScheme {
+    val green = if (dark) DarkColors else LightColors
+    if (color == AppColor.GREEN) return green
+    fun Color.turned() = Color(tinted(toArgb(), color.hue, color.chroma))
+    return green.copy(
+        primary = green.primary.turned(),
+        onPrimary = green.onPrimary.turned(),
+        primaryContainer = green.primaryContainer.turned(),
+        onPrimaryContainer = green.onPrimaryContainer.turned(),
+        secondary = green.secondary.turned(),
+        onSecondary = green.onSecondary.turned(),
+        secondaryContainer = green.secondaryContainer.turned(),
+        onSecondaryContainer = green.onSecondaryContainer.turned(),
+        background = green.background.turned(),
+        onBackground = green.onBackground.turned(),
+        surface = green.surface.turned(),
+        onSurface = green.onSurface.turned(),
+        surfaceVariant = green.surfaceVariant.turned(),
+        onSurfaceVariant = green.onSurfaceVariant.turned(),
+        surfaceContainerLowest = green.surfaceContainerLowest.turned(),
+        surfaceContainerLow = green.surfaceContainerLow.turned(),
+        surfaceContainer = green.surfaceContainer.turned(),
+        surfaceContainerHigh = green.surfaceContainerHigh.turned(),
+        surfaceContainerHighest = green.surfaceContainerHighest.turned(),
+        inverseSurface = green.inverseSurface.turned(),
+        inverseOnSurface = green.inverseOnSurface.turned(),
+        inversePrimary = green.inversePrimary.turned(),
+        outline = green.outline.turned(),
+        outlineVariant = green.outlineVariant.turned(),
+    )
+}
+
 /** The app's colours, dark or light. Everything the app draws takes its colours from here. */
 @Composable
-fun AppTheme(dark: Boolean, content: @Composable () -> Unit) {
+fun AppTheme(dark: Boolean, color: AppColor = AppColor.GREEN, content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = if (dark) DarkColors else LightColors,
+        colorScheme = remember(color, dark) { appColors(color, dark) },
         content = content,
     )
 }

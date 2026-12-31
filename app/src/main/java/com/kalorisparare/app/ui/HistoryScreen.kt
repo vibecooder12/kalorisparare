@@ -50,6 +50,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kalorisparare.app.R
+import com.kalorisparare.app.domain.Counting
 import com.kalorisparare.app.domain.DaySummary
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -90,7 +91,7 @@ fun HistoryScreen(viewModel: HistoryViewModel, onOpenDay: (LocalDate) -> Unit) {
             item {
                 Column {
                     Text(
-                        stringResource(R.string.kcal_value, logged.map { it.eaten }.average().roundToInt().grouped(locale)),
+                        logged.map { it.eaten }.average().roundToInt().counted(list.first().counting),
                         style = MaterialTheme.typography.headlineSmall,
                     )
                     Text(
@@ -123,10 +124,18 @@ private fun HistoryChart(days: List<DaySummary>, locale: Locale, onOpenDay: (Loc
     val textColor = MaterialTheme.colorScheme.onSurfaceVariant
     val textStyle = MaterialTheme.typography.labelMedium.copy(color = textColor)
     val measurer = rememberTextMeasurer()
-    val description = stringResource(R.string.chart_description)
+    val points = days.first().counting == Counting.POINTS
+    val description = stringResource(if (points) R.string.chart_description_points else R.string.chart_description)
 
     val highest = days.maxOf { maxOf(it.eaten, it.goal ?: 0) }
-    val step = if (highest <= 1500) 500 else ceil(highest / 3000.0).toInt() * 1000
+    // Points are a few dozen a day where calories are a couple of thousand.
+    val step = when {
+        highest <= 15 -> 5
+        highest <= 60 -> 20
+        highest <= 150 -> 50
+        highest <= 1500 -> 500
+        else -> ceil(highest / 3000.0).toInt() * 1000
+    }
     val top = maxOf(1, ceil(highest / step.toDouble()).toInt()) * step
 
     // The texts follow the font size the user has chosen, so the room for them is measured and never a fixed size.
@@ -293,14 +302,17 @@ private fun HistoryRow(day: DaySummary, locale: Locale, onClick: () -> Unit) {
             )
             if (day.burned > 0) {
                 Text(
-                    stringResource(R.string.burned_value, day.burned.grouped(locale)),
+                    stringResource(
+                        if (day.counting == Counting.POINTS) R.string.burned_points_value else R.string.burned_value,
+                        day.burned.grouped(locale),
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(stringResource(R.string.kcal_value, day.eaten.grouped(locale)), style = MaterialTheme.typography.bodyLarge)
+            Text(day.eaten.counted(day.counting), style = MaterialTheme.typography.bodyLarge)
             if (remaining != null) {
                 Text(
                     stringResource(

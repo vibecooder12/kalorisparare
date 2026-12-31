@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The running figure of the app's icon, for exercise. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="54"
+    android:viewportHeight="54">
+    <group android:translateX="-27" android:translateY="-25">
+    <path android:pathData="M58.5,42.5 L51,58.5" android:strokeWidth="9.5" android:strokeColor="#FF000000" android:strokeLineCap="round" />
+    <path android:pathData="M51.5,59.5 L62.5,63.5 L60.5,76" android:strokeWidth="6.5" android:strokeColor="#FF000000" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M50.5,59.5 L44,68.5 L33.5,69.5" android:strokeWidth="6.5" android:strokeColor="#FF000000" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M59,43.5 L67.5,49.5 L74.5,45" android:strokeWidth="5.5" android:strokeColor="#FF000000" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M57.5,43 L47.5,43.5 L42.5,51" android:strokeWidth="5.5" android:strokeColor="#FF000000" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:fillColor="#FF000000" android:pathData="M65.5,33.5 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" />
+    </group>
+</vector>

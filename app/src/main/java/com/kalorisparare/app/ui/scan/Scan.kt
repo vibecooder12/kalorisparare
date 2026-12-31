@@ -28,7 +28,7 @@ import java.time.LocalDate
 @Serializable
 data class Scan(
     @Serializable(with = DateSerializer::class) val date: LocalDate,
-    val meal: Meal,
+    val meal: Meal?,
     /** Set when the food is for an ingredient of that recipe. */
     val recipeId: Long? = null,
 ) : NavKey

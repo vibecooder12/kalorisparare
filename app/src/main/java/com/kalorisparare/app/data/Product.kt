@@ -19,4 +19,6 @@ data class Product(
     val barcode: String? = null,
     val soldInSweden: Boolean = true,
     val macrosPer100: UnitMacros? = null,
+    /** True for a food that costs no points. Only the bundled list of plain foods says so. */
+    val zeroPoint: Boolean = false,
 )

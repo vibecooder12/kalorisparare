@@ -14,6 +14,7 @@ import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import com.kalorisparare.app.domain.Counting
 import java.time.LocalDate
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -36,7 +37,13 @@ class TestDiary private constructor(private val phone: Phone) {
         val dao = InMemoryDiaryDao()
         val settingsFile = InMemoryPreferences()
         val openFoodFacts = CannedOpenFoodFacts()
+        val counting = MutableStateFlow(Counting.CALORIES)
     }
+
+    /** What the user counts in. A test sets it to points to see the diary in those. */
+    var counting: Counting
+        get() = phone.counting.value
+        set(value) { phone.counting.value = value }
 
     /** The day it is. A test changes it to let time pass. */
     var day: LocalDate
@@ -56,6 +63,7 @@ class TestDiary private constructor(private val phone: Phone) {
         SwedishFoods { SWEDISH_FOODS.byteInputStream() },
         OpenFoodFacts(openFoodFacts::get),
         today,
+        counting = phone.counting,
     )
 
     /** The app after it was closed and opened again: a new [repository] on everything that was stored. */
@@ -135,6 +143,9 @@ class InMemoryDiaryDao : DiaryDao {
 
     override fun foodOn(date: LocalDate) = watch { food.filter { it.date == date }.sortedBy { it.id } }
 
+    override fun foodBetween(from: LocalDate, to: LocalDate) =
+        watch { food.filter { it.date in from..to }.sortedBy { it.id } }
+
     override fun exerciseOn(date: LocalDate) = watch { exercise.filter { it.date == date }.sortedBy { it.id } }
 
     override fun foodTotals(from: LocalDate, to: LocalDate) =
@@ -206,6 +217,9 @@ class InMemoryDiaryDao : DiaryDao {
     override fun recipes() = watch { recipes.sortedByDescending { it.id } }
 
     override fun ingredients() = watch { ingredients.sortedBy { it.id } }
+
+    override suspend fun emptyRecipeId() =
+        read { recipes.firstOrNull { r -> r.name.isEmpty() && ingredients.none { it.recipeId == r.id } }?.id }
 
     override suspend fun insertRecipe(recipe: Recipe): Long {
         change {

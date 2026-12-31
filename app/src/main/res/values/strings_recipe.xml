@@ -31,4 +31,7 @@
     <string name="recipe_delete">Delete the recipe</string>
     <string name="recipe_deleted">The recipe was deleted</string>
     <string name="developer_on">Developer mode is on</string>
+    <string name="add_entry">Add</string>
+    <string name="add_meal">Meal</string>
+    <string name="choose_meal">Which meal?</string>
 </resources>

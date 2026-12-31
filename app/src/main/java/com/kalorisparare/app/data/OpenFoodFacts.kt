@@ -36,7 +36,9 @@ class OpenFoodFacts(private val get: (String) -> HttpResult = ::httpGet) {
 
     /**
      * Products sold in Sweden first. The service only matches when every word is in the product's name, and brands
-     * are often missing there, so a search with few hits is repeated in a more forgiving way.
+     * are often missing there, so a search with few hits is repeated in a more forgiving way. If that is still
+     * little, every country is searched: much of what the foreign chains sell in Sweden, such as Lidl's own
+     * brands, is only listed for the country it was first registered in.
      */
     suspend fun search(query: String): List<Product> {
         val words = query.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
@@ -49,13 +51,14 @@ class OpenFoodFacts(private val get: (String) -> HttpResult = ::httpGet) {
             val loose = if (words.size == 1) "${words[0]}*" else words.joinToString(" OR ", "(", ")")
             add(searchFor(loose + SWEDEN))
         }
-        if (found.isEmpty()) add(searchFor(words.joinToString(" ")))
+        if (found.size < ENOUGH) add(searchFor(words.joinToString(" ")))
 
         val keys = words.map { it.searchKey() }
-        return found.values.sortedByDescending { product ->
-            val name = product.name.searchKey()
-            keys.count { it in name }
-        }
+        // The best match first, and of two equally good ones the one sold in Sweden.
+        return found.values.sortedWith(
+            compareByDescending<Product> { product -> product.name.searchKey().let { name -> keys.count { it in name } } }
+                .thenByDescending { it.soldInSweden },
+        )
     }
 
     private suspend fun searchFor(query: String): List<Product> = request(
@@ -156,7 +159,13 @@ private fun macrosPer100(nutriments: JSONObject, serving: Double?): UnitMacros? 
             ?: serving?.let { size -> nutriments.number("${key}_serving")?.let { (it * 1000 / size).roundToInt() / 10.0 } }
         return per100?.takeIf { it in 0.0..100.0 }
     }
-    return UnitMacros(grams("proteins"), grams("carbohydrates"), grams("fat")).orNull()
+    return UnitMacros(
+        grams("proteins"), grams("carbohydrates"), grams("fat"),
+        saturatedFat = grams("saturated-fat"),
+        // Points are counted from the added sugar. Few products tell it apart, so all the sugar stands in for it.
+        sugar = grams("added-sugars") ?: grams("sugars"),
+        fiber = grams("fiber"),
+    ).orNull()
 }
 
 private fun JSONObject.isLiquid(): Boolean {
@@ -189,7 +198,7 @@ private fun httpGet(url: String): HttpResult {
     try {
         connection.connectTimeout = 10_000
         connection.readTimeout = 15_000
-        connection.setRequestProperty("User-Agent", "AndroidCalorieDiary/1.1")
+        connection.setRequestProperty("User-Agent", "AndroidCalorieDiary/1.2")
         val status = connection.responseCode
         val body = if (status == 200) connection.inputStream.bufferedReader().use { it.readText() } else ""
         return HttpResult(status, body)

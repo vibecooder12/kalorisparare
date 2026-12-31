@@ -1,6 +1,9 @@
 package com.kalorisparare.app.ui.exercise
 
 import android.content.Context
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -76,7 +79,7 @@ class ExerciseFlowTest {
 
     private fun show() {
         screen.setContent { AppTheme(dark = false) { App(container) } }
-        waitFor(hasContentDescription(text(R.string.add_exercise)))
+        waitFor(hasContentDescription(text(R.string.add_entry)))
     }
 
     /**
@@ -103,8 +106,11 @@ class ExerciseFlowTest {
         val rate = run.kcalPerMinute(null)
         show()
 
-        // The diary's button leads to the list, where the search finds the activity by an everyday word.
-        screen.onNodeWithContentDescription(text(R.string.add_exercise)).performScrollTo().performClick()
+        // The diary's round button and then "Exercise" lead to the list, where the search finds the activity by an
+        // everyday word.
+        screen.onNodeWithContentDescription(text(R.string.add_entry)).performClick()
+        waitForText(text(R.string.add_exercise_help))
+        screen.onNodeWithText(text(R.string.add_exercise_help)).performClick()
         waitForText(text(R.string.exercise_search))
         screen.onNode(hasSetTextAction() and hasText(text(R.string.exercise_search))).performTextInput("springa 10")
         waitForText(name)
@@ -124,7 +130,7 @@ class ExerciseFlowTest {
         assertEquals(listOf(ExerciseEntry(stored().single().id, day, name, 30, kcal, run.id, rate)), stored())
         waitForText(name)
         screen.onNodeWithText(name).performScrollTo().assertIsDisplayed()
-        screen.onNodeWithContentDescription(text(R.string.add_exercise)).assertExists()
+        screen.onNodeWithContentDescription(text(R.string.add_entry)).assertExists()
     }
 
     @Test fun anEntryFromTheVersionBeforeOpensAsItWasTyped() {
@@ -132,7 +138,8 @@ class ExerciseFlowTest {
         show()
 
         waitForText("Promenad")
-        screen.onNodeWithText("Promenad").performScrollTo().performClick()
+        // At its start: the round button lies over the middle of the row.
+        screen.onNodeWithText("Promenad").performScrollTo().performTouchInput { click(Offset(40f, height / 2f)) }
         waitForText(text(R.string.edit_exercise))
         screen.onNode(hasSetTextAction() and hasText("Promenad")).assertExists()
         screen.onNode(hasSetTextAction() and hasText("300")).assertExists()

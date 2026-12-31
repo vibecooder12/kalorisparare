@@ -1,5 +1,11 @@
 package com.kalorisparare.app.ui.day
 
+import com.kalorisparare.app.ui.food.label
+import androidx.compose.ui.platform.LocalResources
+import com.kalorisparare.app.ui.add.Add
+import com.kalorisparare.app.ui.common.stored
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +19,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.kalorisparare.app.R
+import com.kalorisparare.app.domain.Counting
 import com.kalorisparare.app.ui.appLocale
 import com.kalorisparare.app.ui.exercise.ExerciseForm
 import com.kalorisparare.app.ui.food.FoodForm
@@ -51,7 +58,10 @@ fun EntryProviderScope<NavKey>.diaryEntries(shell: Shell) {
         // The moment the day goes over its goal, the user is told. The card says so for as long as it stays over.
         val remaining = state.content?.summary?.remaining
         val locale = appLocale()
-        val wentOver = remaining?.takeIf { it < 0 }?.let { stringResource(R.string.went_over_goal, (-it).grouped(locale)) }
+        val wentOver = remaining?.takeIf { it < 0 }?.let { 
+            val points = state.content?.summary?.counting == Counting.POINTS
+            stringResource(if (points) R.string.went_over_goal_points else R.string.went_over_goal, (-it).grouped(locale))
+        }
         var seen by remember { mutableStateOf<Pair<LocalDate, Int>?>(null) }
         LaunchedEffect(state.date, remaining) {
             val before = seen
@@ -62,15 +72,29 @@ fun EntryProviderScope<NavKey>.diaryEntries(shell: Shell) {
         }
 
         val macroPreset by remember(container) { container.settings.macroPreset }.collectAsStateWithLifecycle(null)
+        val scope = rememberCoroutineScope()
+        val couldNotSave = stringResource(R.string.could_not_save)
+        val undo = stringResource(R.string.undo)
+        val resources = LocalResources.current
         DayScreen(
             state = state,
             macroPreset = macroPreset,
             onDate = viewModel::showDate,
             onMove = viewModel::move,
             onSetGoal = { navigator.open(GoalTab) },
-            onAddFood = { meal -> navigator.open(FoodForm(state.date, meal)) },
+            onAdd = { navigator.open(Add(state.date)) },
+            onMoveFood = { entry, meal ->
+                scope.launch {
+                    if (stored { container.repository.moveFood(entry, meal) }) {
+                        shell.messages.show(resources.getString(R.string.moved_to, entry.name, resources.getString(meal.label)), undo) {
+                            stored { container.repository.moveFood(entry.copy(meal = meal), entry.meal) }
+                        }
+                    } else {
+                        shell.messages.show(couldNotSave)
+                    }
+                }
+            },
             onEditFood = { entry -> navigator.open(FoodForm(entry.date, entry.meal, entry.id)) },
-            onAddExercise = { navigator.open(ExerciseForm(state.date)) },
             onEditExercise = { entry -> navigator.open(ExerciseForm(entry.date, entry.id)) },
             onSettings = { navigator.open(Settings) },
         )

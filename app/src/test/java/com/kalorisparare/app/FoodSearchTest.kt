@@ -52,7 +52,7 @@ class FoodSearchTest {
 
     @Test fun `foods and products come with their macros when the source has them`() = runBlocking {
         // Rolled oats in the Swedish Food Agency's list: per 100 g.
-        assertEquals(UnitMacros(protein = 9.5, carbs = 64.1, fat = 7.0), swedishFoods.search("havregryn", inEnglish = false).first().macrosPer100)
+        assertEquals(UnitMacros(protein = 9.5, carbs = 64.1, fat = 7.0, saturatedFat = 1.1, sugar = 0.0, fiber = 7.5), swedishFoods.search("havregryn", inEnglish = false).first().macrosPer100)
 
         fun lookUp(nutriments: String) = runBlocking {
             OpenFoodFacts { HttpResult(200, """{"status":1,"product":{"product_name":"X","nutriments":{$nutriments}}}""") }.product("1")!!
@@ -133,9 +133,39 @@ class FoodSearchTest {
         }
         assertEquals(listOf("Lingongrova, Pagen", "Vanillas, Pagen"), service.search("pågen: lingongrova").map { it.name })
         assertEquals(
-            listOf("pågen lingongrova countries:\"en:sweden\"", "(pågen OR lingongrova) countries:\"en:sweden\""),
+            listOf(
+                "pågen lingongrova countries:\"en:sweden\"",
+                "(pågen OR lingongrova) countries:\"en:sweden\"",
+                "pågen lingongrova",
+            ),
             queries,
         )
+    }
+
+    @Test fun `a chain's own brand that is listed abroad is found, after what is sold in Sweden`() = runBlocking {
+        val service = OpenFoodFacts { url ->
+            if ("sweden" in url) {
+                answer(hit("1", "Crownfield Müsli", "lidl", 370))
+            } else {
+                answer(
+                    hit("2", "Crownfield Corn Flakes", "lidl", 377, country = "en:germany"),
+                    hit("1", "Crownfield Müsli", "lidl", 370),
+                )
+            }
+        }
+        val found = service.search("crownfield")
+        assertEquals(listOf("Crownfield Müsli, Lidl", "Crownfield Corn Flakes, Lidl"), found.map { it.name })
+        assertEquals(listOf(true, false), found.map { it.soldInSweden })
+    }
+
+    @Test fun `with enough products sold in Sweden, other countries are not asked`() = runBlocking {
+        val urls = mutableListOf<String>()
+        val service = OpenFoodFacts { url ->
+            urls += url
+            answer(*(1..5).map { hit("$it", "Mjölk $it", "arla", 60) }.toTypedArray())
+        }
+        assertEquals(5, service.search("mjölk").size)
+        assertEquals(1, urls.size)
     }
 
     @Test fun `products from other countries are only a last resort`() = runBlocking {

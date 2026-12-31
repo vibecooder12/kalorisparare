@@ -1,7 +1,11 @@
 package com.kalorisparare.app.data
 
 import com.kalorisparare.app.domain.RecipeWithIngredients
+import com.kalorisparare.app.domain.Counting
 import com.kalorisparare.app.domain.DaySummary
+import com.kalorisparare.app.domain.inPoints
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
 import com.kalorisparare.app.domain.FEVER_STREAK_DAYS
 import com.kalorisparare.app.domain.withFever
 import com.kalorisparare.app.domain.GoalCalculator
@@ -29,6 +33,7 @@ import java.time.LocalDate
 private const val RECENT_EXERCISES = 8
 
 /** @param today the date of today, asked for every time it is needed. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class Repository(
     private val dao: DiaryDao,
     private val store: SettingsStore,
@@ -37,6 +42,8 @@ class Repository(
     private val today: () -> LocalDate = LocalDate::now,
     /** The developer's switch: while true, today is a fever day whatever came before it. */
     private val feverTest: Flow<Boolean> = flowOf(false),
+    /** What the user counts in. In points, the summaries are in points too. */
+    private val counting: Flow<Counting> = flowOf(Counting.CALORIES),
 ) {
     // A goal is saved in several writes, see saveGoal. Held while that goes on, and while something is read that
     // must not come from the middle of it.
@@ -83,8 +90,23 @@ class Repository(
     /**
      * One summary per day in the range, oldest first, including days without entries. Fever days have their bonus:
      * to know them, the days before the range are read too.
+     *
+     * When the user counts in points, every figure is in points: the food at what it costs, the goal as the budget
+     * that its calories give, and exercise and bonus at their calories' worth. Which days are fever days is decided
+     * in calories all the same, so that changing the way of counting does not move them.
      */
-    fun summaries(from: LocalDate, to: LocalDate): Flow<List<DaySummary>> {
+    fun summaries(from: LocalDate, to: LocalDate): Flow<List<DaySummary>> = counting.flatMapLatest { counting ->
+        if (counting == Counting.CALORIES) {
+            calorieSummaries(from, to)
+        } else {
+            combine(calorieSummaries(from, to), dao.foodBetween(from, to)) { days, food ->
+                val points = food.groupBy { it.date }.mapValues { (_, entries) -> entries.sumOf { it.points } }
+                days.map { it.inPoints(points[it.date] ?: 0) }
+            }
+        }
+    }
+
+    private fun calorieSummaries(from: LocalDate, to: LocalDate): Flow<List<DaySummary>> {
         val first = from.minusDays(FEVER_STREAK_DAYS.toLong())
         return combine(
             dao.foodTotals(first, to),
@@ -122,6 +144,9 @@ class Repository(
         dao.logFood(entry, remember, barcode, System.currentTimeMillis())
 
     suspend fun restoreFood(entry: FoodEntry) = dao.upsertFood(entry)
+
+    /** Puts a diary entry under another meal of its day. */
+    suspend fun moveFood(entry: FoodEntry, meal: Meal) = dao.upsertFood(entry.copy(meal = meal))
     suspend fun deleteFood(entry: FoodEntry) = dao.deleteFood(entry)
     suspend fun saveExercise(entry: ExerciseEntry) = dao.upsertExercise(entry)
     suspend fun deleteExercise(entry: ExerciseEntry) = dao.deleteExercise(entry)
@@ -133,8 +158,11 @@ class Repository(
         recipes.map { RecipeWithIngredients(it, byRecipe[it.id].orEmpty()) }
     }
 
-    /** Makes an empty recipe and returns its id. */
-    suspend fun newRecipe(): Long = dao.insertRecipe(Recipe())
+    /**
+     * An empty recipe to fill in, and its id. One that was started earlier and left empty is used again, so that
+     * they do not pile up.
+     */
+    suspend fun newRecipe(): Long = dao.emptyRecipeId() ?: dao.insertRecipe(Recipe())
     suspend fun updateRecipe(recipe: Recipe) = dao.updateRecipe(recipe)
     suspend fun deleteRecipe(id: Long) = dao.deleteRecipe(id)
     suspend fun restoreRecipe(recipe: RecipeWithIngredients) = dao.restoreRecipe(recipe.recipe, recipe.ingredients)

@@ -20,6 +20,11 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -32,6 +37,7 @@ import androidx.room.Room
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.kalorisparare.app.data.Meal
 import com.kalorisparare.app.AppContainer
 import com.kalorisparare.app.R
 import com.kalorisparare.app.data.AppDatabase
@@ -114,7 +120,13 @@ class AppPathsTest {
     }
 
     private fun text(id: Int, vararg args: Any) = context.getString(id, *args)
-    private val addToBreakfast get() = text(R.string.add_food_to, text(R.string.meal_breakfast))
+    private val add get() = text(R.string.add_entry)
+
+    /** The round button, then "Meal": the form for a food, with no meal chosen yet. */
+    private fun openFoodForm() {
+        compose.onNodeWithContentDescription(add).performClick()
+        compose.onNodeWithText(text(R.string.add_meal)).performClick()
+    }
 
     /**
      * The app on every activity the test gets. The system can make the activity anew under a running test, as the
@@ -168,9 +180,10 @@ class AppPathsTest {
     private fun field(label: Int) = compose.onNode(hasSetTextAction() and hasText(text(label)))
 
     private fun addPorridge() {
-        compose.onNodeWithContentDescription(addToBreakfast).performClick()
+        openFoodForm()
         field(R.string.food_name).performTextInput("Porridge")
         field(R.string.kcal_per_portion).performTextInput("250")
+        compose.onNodeWithTag("meal_BREAKFAST").performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.save)).performScrollTo().performClick()
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Porridge")).fetchSemanticsNodes().size == 1 }
     }
@@ -179,7 +192,7 @@ class AppPathsTest {
         addPorridge()
 
         compose.onNodeWithText("Porridge").assertIsDisplayed()
-        compose.onNodeWithContentDescription(addToBreakfast).assertIsDisplayed()
+        compose.onNodeWithContentDescription(add).assertIsDisplayed()
         val stored = runBlocking { repository.foodOn(day).first() }.single()
         assertEquals(listOf("Porridge", 250), listOf(stored.name, stored.kcal))
     }
@@ -187,7 +200,7 @@ class AppPathsTest {
     @Test fun anEntryIsChangedFromItsRow() {
         addPorridge()
 
-        compose.onNodeWithText("Porridge").performClick()
+        compose.onNodeWithText("Porridge").performTouchInput { click(Offset(40f, height / 2f)) }
         compose.onNodeWithText(text(R.string.edit_food)).assertIsDisplayed()
         compose.onNode(hasSetTextAction() and hasText("250")).performTextReplacement("300")
         compose.onNodeWithText(text(R.string.save)).performScrollTo().performClick()
@@ -197,10 +210,24 @@ class AppPathsTest {
         compose.onNodeWithText("Porridge").assertIsDisplayed()
     }
 
+    @Test fun holdingAFoodDownMovesItToAnotherMeal() {
+        addPorridge()
+
+        compose.onNodeWithText("Porridge").performTouchInput { longClick(Offset(40f, height / 2f)) }
+        compose.onNodeWithTag("move_DINNER").performClick()
+
+        compose.waitUntil(5_000) { runBlocking { repository.foodOn(day).first() }.single().meal == Meal.DINNER }
+        // The message says where it went, and its button puts it back.
+        val moved = text(R.string.moved_to, "Porridge", text(R.string.meal_dinner))
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText(moved)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(text(R.string.undo)).performClick()
+        compose.waitUntil(5_000) { runBlocking { repository.foodOn(day).first() }.single().meal == Meal.BREAKFAST }
+    }
+
     @Test fun aDeletedEntryComesBackWithUndo() {
         addPorridge()
 
-        compose.onNodeWithText("Porridge").performClick()
+        compose.onNodeWithText("Porridge").performTouchInput { click(Offset(40f, height / 2f)) }
         compose.onNodeWithText(text(R.string.delete)).performScrollTo().performClick()
         compose.waitUntil(5_000) { runBlocking { repository.foodOn(day).first() }.isEmpty() }
         compose.onNodeWithText(text(R.string.entry_deleted)).assertIsDisplayed()
@@ -226,7 +253,7 @@ class AppPathsTest {
     }
 
     private fun nextGoesThroughTheFoodForm() {
-        compose.onNodeWithContentDescription(addToBreakfast).performClick()
+        openFoodForm()
         field(R.string.food_name).performTextInput("Porridge")
         field(R.string.food_name).performImeAction()
         field(R.string.kcal_per_portion).assertIsFocused()
@@ -239,6 +266,9 @@ class AppPathsTest {
         field(R.string.kcal_per_portion).performTextReplacement("250")
         field(R.string.kcal_per_portion).performImeAction()
         field(R.string.portions).assertIsFocused()
+        // The form was opened without a meal, so it asks for one before it can be saved.
+        compose.onNodeWithText(text(R.string.save)).assertIsNotEnabled()
+        compose.onNodeWithTag("meal_LUNCH").performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.save)).assertIsEnabled()
     }
 
@@ -273,7 +303,7 @@ class AppPathsTest {
         field(R.string.birth_year).performScrollTo().performTextInput("1985")
 
         compose.onNodeWithText(text(R.string.tab_day)).performClick()
-        compose.onNodeWithContentDescription(addToBreakfast).assertIsDisplayed()
+        compose.onNodeWithContentDescription(add).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.tab_goal)).performClick()
 
         compose.onNode(hasSetTextAction() and hasText("1985")).assertIsDisplayed()
@@ -282,9 +312,9 @@ class AppPathsTest {
     @Test fun theGearOpensSettingsAndBackReturns() {
         compose.onNodeWithContentDescription(text(R.string.settings)).performClick()
         compose.onNodeWithText(text(R.string.theme_dark)).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.about)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.language)).assertIsDisplayed()
 
         compose.onNodeWithContentDescription(text(R.string.back)).performClick()
-        compose.onNodeWithContentDescription(addToBreakfast).assertIsDisplayed()
+        compose.onNodeWithContentDescription(add).assertIsDisplayed()
     }
 }

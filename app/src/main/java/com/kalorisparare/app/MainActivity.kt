@@ -1,5 +1,11 @@
 package com.kalorisparare.app
 
+import java.util.Locale
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
+import com.kalorisparare.app.data.LanguageChoice
+import android.content.Context
+import com.kalorisparare.app.data.AppColor
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
@@ -24,6 +30,22 @@ class MainActivity : ComponentActivity() {
     // False until the stored theme has been read.
     private var themeKnown = false
 
+    // The language this screen was made in. Another choice makes the screen anew.
+    private var language = LanguageChoice.SYSTEM
+
+    /**
+     * The user's language for the app, when they chose one, in place of the phone's. It is laid over the
+     * configuration here, before the screen has any texts, and Android keeps it there when the phone is turned or
+     * its settings change. The choice is read from storage on the spot: a small file, once for each screen.
+     */
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        language = runBlocking { base.appContainer.settings.language.first() }
+        language.tag?.let { tag ->
+            applyOverrideConfiguration(Configuration().apply { setLocale(Locale.forLanguageTag(tag)) })
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val container = appContainer
@@ -33,13 +55,17 @@ class MainActivity : ComponentActivity() {
             val stored by container.settings.theme.collectAsStateWithLifecycle(initialValue = null)
             val choice = stored ?: ThemeChoice.SYSTEM
             val dark = choice.isDark()
-            SideEffect { themeKnown = stored != null }
+            val color by container.settings.color.collectAsStateWithLifecycle(initialValue = null)
+            SideEffect { themeKnown = stored != null && color != null }
             LaunchedEffect(stored) { stored?.let { giveNightMode(it) } }
+            // A new choice of language: the screen is made anew in it, and comes back as it was.
+            val chosen by container.settings.language.collectAsStateWithLifecycle(initialValue = language)
+            LaunchedEffect(chosen) { if (chosen != language) recreate() }
             DisposableEffect(dark) {
                 showSystemBars(dark)
                 onDispose {}
             }
-            AppTheme(dark) { App(container) }
+            AppTheme(dark, color ?: AppColor.GREEN) { App(container) }
         }
     }
 

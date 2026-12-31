@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_meal_help">Log food in the diary: type, search, scan or pick a recipe</string>
+    <string name="add_recipe_help">Put a dish together from ingredients</string>
+    <string name="add_exercise_help">Log a session and what it burned</string>
+    <string name="move_to">Move to</string>
+    <string name="move">Move</string>
+    <string name="moved_to">%1$s moved to %2$s</string>
+    <string name="color">Colour</string>
+    <string name="color_green">Green</string>
+    <string name="color_red">Red</string>
+    <string name="color_orange">Orange</string>
+    <string name="color_pink">Pink</string>
+    <string name="color_purple">Purple</string>
+    <string name="color_blue">Blue</string>
+    <string name="language">Language</string>
+    <string name="language_system">Same as the phone</string>
+    <string name="language_swedish" translatable="false">Svenska</string>
+    <string name="language_english" translatable="false">English</string>
+</resources>

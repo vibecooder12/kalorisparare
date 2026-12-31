@@ -43,6 +43,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.kalorisparare.app.R
 import com.kalorisparare.app.data.Product
+import androidx.compose.material3.FilterChip
+import androidx.compose.ui.platform.testTag
 import com.kalorisparare.app.ui.appLocale
 import com.kalorisparare.app.ui.common.BackButton
 import com.kalorisparare.app.ui.food.Lookup
@@ -64,6 +66,7 @@ fun SearchScreen(
     onPick: (Product) -> Unit,
     onFillIn: (String) -> Unit,
     onBack: () -> Unit,
+    points: Boolean = false,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
@@ -110,17 +113,28 @@ fun SearchScreen(
         }
 
         var showAllFoods by rememberSaveable(query) { mutableStateOf(false) }
+        // In points mode the foods that cost nothing can be shown alone.
+        var onlyZero by rememberSaveable { mutableStateOf(false) }
+        val zeroOnly = points && onlyZero
+        if (points) {
+            FilterChip(
+                selected = onlyZero,
+                onClick = { onlyZero = !onlyZero },
+                label = { Text(stringResource(R.string.zero_point_only)) },
+                modifier = Modifier.padding(horizontal = 16.dp).testTag("zero_only"),
+            )
+        }
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
             if (state.numeric) {
                 item { BarcodeLookup(state.barcode, state.lookup, onLookUp = ::submit, onFillIn = onFillIn) }
             } else if (query.isBlank()) {
                 item { Text(stringResource(R.string.search_intro), Modifier.padding(vertical = 16.dp)) }
             } else {
-                val foods = state.foods
+                val foods = if (zeroOnly) state.foods.filter { it.zeroPoint } else state.foods
                 item { SectionTitle(stringResource(R.string.section_swedish_foods)) }
-                if (foods.isEmpty()) item { Message(stringResource(R.string.no_foods)) }
+                if (foods.isEmpty()) item { Message(stringResource(if (zeroOnly) R.string.no_zero_point_foods else R.string.no_foods)) }
                 val shown = if (showAllFoods) foods else foods.take(FOODS_BEFORE_PRODUCTS)
-                items(shown) { ProductRow(it) { onPick(it) } }
+                items(shown) { ProductRow(it, points) { onPick(it) } }
                 if (foods.size > shown.size) {
                     item {
                         TextButton(onClick = { showAllFoods = true }) {
@@ -129,7 +143,12 @@ fun SearchScreen(
                     }
                 }
                 item { SectionTitle(stringResource(R.string.section_products)) }
-                onlineResults(state.online, onSearch = ::submit, onPick = onPick)
+                // Packaged products do not say whether they are free, so none of them passes the filter.
+                if (zeroOnly) {
+                    item { Message(stringResource(R.string.zero_point_products)) }
+                } else {
+                    onlineResults(state.online, onSearch = ::submit, onPick = onPick)
+                }
             }
             item {
                 Text(
@@ -197,7 +216,7 @@ private fun Message(text: String) {
 }
 
 @Composable
-private fun ProductRow(product: Product, onClick: () -> Unit) {
+private fun ProductRow(product: Product, points: Boolean = false, onClick: () -> Unit) {
     val locale = appLocale()
     Column(
         Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(top = 8.dp),
@@ -206,8 +225,9 @@ private fun ProductRow(product: Product, onClick: () -> Unit) {
         Text(product.name, style = MaterialTheme.typography.bodyLarge)
         val kcal = product.kcalPer100?.let { stringResource(product.unit.kcalText, it.grouped(locale)) }
         val origin = if (product.soldInSweden) null else stringResource(R.string.not_sold_in_sweden)
+        val zero = if (points && product.zeroPoint) stringResource(R.string.zero_points) else null
         Text(
-            listOfNotNull(kcal, origin).joinToString(" · "),
+            listOfNotNull(kcal, zero, origin).joinToString(" · "),
             Modifier.padding(bottom = 8.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

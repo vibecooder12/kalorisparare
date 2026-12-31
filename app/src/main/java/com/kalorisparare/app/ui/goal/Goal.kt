@@ -19,6 +19,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.kalorisparare.app.R
+import com.kalorisparare.app.domain.Counting
 import com.kalorisparare.app.ui.DeclinedSuggestion
 import com.kalorisparare.app.ui.DraftStore
 import com.kalorisparare.app.ui.GoalScreen
@@ -111,6 +112,7 @@ fun EntryProviderScope<NavKey>.goalEntries(shell: Shell) {
                 .map { it.keptStreak() }
         }.collectAsStateWithLifecycle(null)
 
+        val counting by remember(container) { container.settings.counting }.collectAsStateWithLifecycle(Counting.CALORIES)
         GoalScreen(
             viewModel,
             macroPreset,
@@ -118,6 +120,7 @@ fun EntryProviderScope<NavKey>.goalEntries(shell: Shell) {
             onSettings = { shell.navigator.open(Settings) },
             onLogWeight = { shell.navigator.open(LogWeight()) },
             onMacroGoal = { shell.navigator.open(MacroGoal) },
+            counting = counting,
         )
     }
     macroGoalEntries(shell)

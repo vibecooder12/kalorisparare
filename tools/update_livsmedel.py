@@ -2,8 +2,9 @@
 """Rebuilds app/src/main/assets/livsmedel.tsv from Livsmedelsverket's open food database.
 
 The app ships with this file so that Swedish foods and dishes can be searched offline.
-Columns: number, Swedish name, English name, then per 100 g: kcal, protein, fat and carbohydrates in grams.
-A macro that the database lacks is left empty. Takes about a minute.
+Columns: number, Swedish name, English name, then per 100 g: kcal, protein, fat, carbohydrates, saturated fat,
+added sugar and fibre in grams, and last "0" for a food that costs no points (see zero_point.py).
+A value that the database lacks is left empty. Takes about a minute.
 Source: Livsmedelsverkets livsmedelsdatabas, licensed CC BY 4.0.
 """
 import json
@@ -12,12 +13,14 @@ import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+from zero_point import is_zero
+
 API = "https://dataportal.livsmedelsverket.se/livsmedel/api/v1/livsmedel"
 TARGET = pathlib.Path(__file__).resolve().parent.parent / "app/src/main/assets/livsmedel.tsv"
 
 
 def get(url):
-    request = urllib.request.Request(url, headers={"User-Agent": "AndroidCalorieDiary/0.4"})
+    request = urllib.request.Request(url, headers={"User-Agent": "AndroidCalorieDiary/1.2"})
     for attempt in range(4):
         try:
             with urllib.request.urlopen(request, timeout=20) as response:
@@ -39,11 +42,11 @@ def names(language):
             return found
 
 
-MACROS = ("Protein", "Fett, totalt", "Kolhydrater, tillgängliga")
+MACROS = ("Protein", "Fett, totalt", "Kolhydrater, tillgängliga", "Summa mättade fettsyror", "Tillsatt socker", "Fiber")
 
 
 def nutrition(number):
-    """(kcal, protein, fat, carbohydrates) per 100 g; each None when the database has no value."""
+    """(kcal, then the grams of each of MACROS) per 100 g; each None when the database has no value."""
     found = {}
     for value in get(f"{API}/{number}/naringsvarden?sprak=1"):
         if value["viktGram"] != 100:
@@ -70,7 +73,8 @@ def main():
         for n in numbers:
             kcal, *macros = values[n]
             if kcal is not None:
-                out.write("\t".join([str(n), swedish[n], english.get(n) or swedish[n], str(kcal), *map(grams, macros)]) + "\n")
+                zero = "0" if is_zero(swedish[n], macros[1]) else ""
+                out.write("\t".join([str(n), swedish[n], english.get(n) or swedish[n], str(kcal), *map(grams, macros), zero]) + "\n")
     print(f"{len(numbers) - len(missing)} foods written, {len(missing)} without energy skipped: {missing[:10]}")
 
 

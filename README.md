@@ -2,11 +2,14 @@
 
 Android app for logging food and exercise against a daily calorie goal. The diary is stored only on the phone.
 
-- **Diary**: food per meal, exercise, and calories left for the day, with a warning when the day goes over its goal
+- **Diary**: food per meal, exercise, and calories left for the day, with a warning when the day goes over its goal. One round button at the bottom opens a page to add a meal, a recipe or exercise; the food form then asks which meal it is for. Holding a logged food down moves it to another meal
 - **Macros**: protein, carbs and fat per food, filled in from the food databases or typed; a pie chart shows the day's calories per meal or per macro
 - **Macro goal**: a balanced split by default (20 % protein, 50 % carbs, 30 % fat), or a preset: high protein, high carb, low carb, LCHF or keto. The diary shows each macro's grams against the goal
 - **Goal weight**: set on the weight tab, with the time left to it. The pace comes from the weigh-ins of the last four weeks when the user weighs in regularly, otherwise from the weekly change of the calorie goal (10 kg at 1 kg a week is 10 weeks)
 - **Portions**: a product logged in portions gets its calories and macros per portion counted from its figures per 100 g or ml and the portion's size, which the database tells or the user fills in
+- **Points mode**: a switch in the settings counts the day in points instead of calories, in the manner of WeightWatchers. A food costs `0.03034 × kcal + 0.36869 × saturated fat + 0.1854 × added sugar − 0.07317 × protein − 0.11087 × fibre` (grams), rounded and never below 0; foods on WeightWatchers' ZeroPoint list of 2025 cost nothing. The daily budget is `(calorie goal − 500) / 30`, never below 23. WeightWatchers does not publish its figures: the food formula is a fit by others to its app, and the budget is this app's own estimate. The app is not connected to WeightWatchers
+- **Language**: the phone's, or Swedish or English chosen in the app
+- **Colours**: green, red, orange, pink, purple or blue, each in the light and the dark theme
 - **Recipes**: a dish put together from ingredients (searched, scanned or typed), with its number of portions and, optionally, its finished weight. It is logged by the portion or in grams
 - **Fever mode**: every second Saturday, counted from 2 January 2027, is a fever day if the calorie goal was kept the 13 days before it: 700 kcal extra that day, and neon colours around the edges of the app. Settings has a developer switch that makes today a fever day: always in debug builds, and in release builds after seven taps on the version
 - **Food search**: 2,600 Swedish foods and dishes offline, and packaged products online
@@ -88,7 +91,7 @@ The diary is kept out of Android's cloud backup. When the user moves to a new ph
 
 ## Food data
 
-- **Livsmedelsverkets livsmedelsdatabas** (CC BY 4.0) ships with the app in `app/src/main/assets/livsmedel.tsv`, with calories, protein, fat and carbs per 100 g. Run `python3 tools/update_livsmedel.py` to refresh it.
+- **Livsmedelsverkets livsmedelsdatabas** (CC BY 4.0) ships with the app in `app/src/main/assets/livsmedel.tsv`, with calories, protein, fat, carbs, saturated fat, added sugar and fibre per 100 g, and a mark on the foods that cost no points (the rules are in `tools/zero_point.py`). Run `python3 tools/update_livsmedel.py` to refresh it.
 - **Open Food Facts** (ODbL) is asked online, and gets the search words or barcode. It limits how often an app may ask, so searches are only sent when the user presses search, never while typing.
 
 Both licenses require the sources to be named; the search screen does this.
