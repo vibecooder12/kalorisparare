@@ -102,7 +102,8 @@ fun HistoryScreen(viewModel: HistoryViewModel, onOpenDay: (LocalDate) -> Unit) {
                         style = MaterialTheme.typography.headlineSmall,
                     )
                     Text(
-                        pluralStringResource(R.plurals.average_eaten, list.size, logged.size, list.size),
+                        // The number of logged days decides the form: "1 av 7 dagar loggad", "3 av 7 dagar loggade".
+                        pluralStringResource(R.plurals.average_eaten, logged.size, logged.size, list.size),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

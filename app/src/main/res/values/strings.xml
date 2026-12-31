@@ -59,7 +59,7 @@
     <string name="history_empty">Nothing logged in this period yet.</string>
     <!-- The number of days in the period, the second number, decides the form. -->
     <plurals name="average_eaten">
-        <item quantity="one">eaten per day on average (%1$d of %2$d day logged)</item>
+        <item quantity="one">eaten per day on average (%1$d of %2$d days logged)</item>
         <item quantity="other">eaten per day on average (%1$d of %2$d days logged)</item>
     </plurals>
     <string name="goal_before_exercise">Goal, before exercise</string>
@@ -145,4 +145,6 @@
     <string name="camera_failed">The camera couldn\'t be started.</string>
     <!-- Read by screen readers for the dimmed area behind a sheet. Replaces the Compose UI library's text, whose Swedish translation means "close the spreadsheet". -->
     <string name="close_sheet" tools:override="true" tools:ignore="UnusedResources">Close sheet</string>
+    <!-- Material's own title for every snackbar is "Alert" ("Varning"), which a screen reader says before "Goal saved". -->
+    <string name="m3c_snackbar_pane_title" tools:override="true" tools:ignore="UnusedResources">Message</string>
 </resources>

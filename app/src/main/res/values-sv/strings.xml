@@ -59,7 +59,7 @@
     <string name="history_empty">Inget loggat under perioden än.</string>
     <!-- Antalet dagar i perioden, den andra siffran, avgör formen. -->
     <plurals name="average_eaten">
-        <item quantity="one">ätit per dag i snitt (%1$d av %2$d dag loggad)</item>
+        <item quantity="one">ätit per dag i snitt (%1$d av %2$d dagar loggad)</item>
         <item quantity="other">ätit per dag i snitt (%1$d av %2$d dagar loggade)</item>
     </plurals>
     <string name="goal_before_exercise">Mål, före träning</string>
@@ -145,4 +145,6 @@
     <string name="camera_failed">Kameran kunde inte startas.</string>
     <!-- Läses upp av skärmläsare för det nedtonade området bakom ett ark. Ersätter Compose-bibliotekets text, som på svenska blev "Stäng kalkylarket". -->
     <string name="close_sheet" tools:override="true" tools:ignore="UnusedResources">Stäng arket</string>
+    <!-- Material's own title for every snackbar is "Alert" ("Varning"), which a screen reader says before "Goal saved". -->
+    <string name="m3c_snackbar_pane_title" tools:override="true" tools:ignore="UnusedResources">Meddelande</string>
 </resources>
