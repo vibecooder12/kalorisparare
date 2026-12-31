@@ -92,7 +92,9 @@ fun SearchScreen(
             OutlinedTextField(
                 value = query,
                 onValueChange = onQuery,
-                label = { Text(stringResource(R.string.search_hint)) },
+                // A short label: a long one lies on top of the field's frame in a large font, and the text under the
+                // empty field says what can be searched for.
+                label = { Text(stringResource(R.string.search)) },
                 singleLine = true,
                 trailingIcon = if (query.isEmpty()) null else {
                     {
