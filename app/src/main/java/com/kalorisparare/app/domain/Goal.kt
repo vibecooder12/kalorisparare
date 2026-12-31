@@ -27,8 +27,18 @@ data class GoalSettings(
     val exerciseAddsToBudget: Boolean = true,
 )
 
-/** @property raisedToMinimum true when the plain calculation landed below the lowest goal the app suggests. */
-data class SuggestedGoal(val kcal: Int, val maintenanceKcal: Int, val raisedToMinimum: Boolean)
+/**
+ * @property raisedToMinimum true when the plain calculation landed below the lowest goal the app suggests.
+ * @property weeklyChangeKg the weight change per week that [kcal] gives, negative when losing. It is the wanted one,
+ * unless the goal was raised to the minimum: then it is what the minimum leaves of it, see
+ * [GoalCalculator.weeklyChangeAt].
+ */
+data class SuggestedGoal(
+    val kcal: Int,
+    val maintenanceKcal: Int,
+    val raisedToMinimum: Boolean,
+    val weeklyChangeKg: Double,
+)
 
 /** A goal that applies from [from] until the next change. */
 data class GoalChange(val from: LocalDate, val kcal: Int)
@@ -55,12 +65,22 @@ object GoalCalculator {
         val maintenance = resting * settings.activity.factor
         val target = roundToTen(maintenance + settings.weeklyChangeKg * KCAL_PER_KG / 7)
         val minimum = minimumKcal(sex)
+        val kcal = maxOf(target, minimum)
+        val maintenanceKcal = roundToTen(maintenance)
         return SuggestedGoal(
-            kcal = maxOf(target, minimum),
-            maintenanceKcal = roundToTen(maintenance),
+            kcal = kcal,
+            maintenanceKcal = maintenanceKcal,
             raisedToMinimum = target < minimum,
+            weeklyChangeKg = if (target < minimum) weeklyChangeAt(kcal, maintenanceKcal) else settings.weeklyChangeKg,
         )
     }
+
+    /**
+     * The weight change per week, to one decimal, of eating [kcal] a day when [maintenanceKcal] keeps the weight.
+     * It takes the two figures as the user sees them, so that the pace can be checked by hand.
+     */
+    fun weeklyChangeAt(kcal: Int, maintenanceKcal: Int): Double =
+        ((kcal - maintenanceKcal) * 7 / KCAL_PER_KG * 10).roundToInt() / 10.0
 
     private fun roundToTen(value: Double) = (value / 10).roundToInt() * 10
 }
