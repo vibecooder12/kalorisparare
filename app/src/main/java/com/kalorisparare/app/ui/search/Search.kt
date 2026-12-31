@@ -30,6 +30,8 @@ data class Search(
     @Serializable(with = DateSerializer::class) val date: LocalDate,
     val meal: Meal,
     val query: String = "",
+    /** Set when the food is for an ingredient of that recipe. */
+    val recipeId: Long? = null,
 ) : NavKey
 
 fun EntryProviderScope<NavKey>.searchEntries(shell: Shell) {
@@ -47,7 +49,7 @@ fun EntryProviderScope<NavKey>.searchEntries(shell: Shell) {
         LaunchedEffect(found) {
             if (found != null) {
                 viewModel.lookupHandled()
-                shell.navigator.open(FoodForm(key.date, key.meal, prefill = found.prefill))
+                shell.navigator.open(FoodForm(key.date, key.meal, recipeId = key.recipeId, prefill = found.prefill))
             }
         }
 
@@ -55,10 +57,10 @@ fun EntryProviderScope<NavKey>.searchEntries(shell: Shell) {
             state = state,
             onQuery = viewModel::setQuery,
             onSubmit = viewModel::submit,
-            onPick = { shell.navigator.open(FoodForm(key.date, key.meal, prefill = it.toPrefill())) },
+            onPick = { shell.navigator.open(FoodForm(key.date, key.meal, recipeId = key.recipeId, prefill = it.toPrefill())) },
             onFillIn = { barcode ->
                 viewModel.lookupHandled()
-                shell.navigator.open(FoodForm(key.date, key.meal, prefill = unknownProduct(barcode).copy(notice = null)))
+                shell.navigator.open(FoodForm(key.date, key.meal, recipeId = key.recipeId, prefill = unknownProduct(barcode).copy(notice = null)))
             },
             onBack = shell.navigator::back,
         )

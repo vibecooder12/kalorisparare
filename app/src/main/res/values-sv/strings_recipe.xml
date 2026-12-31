@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recipes">Recept</string>
+    <string name="recipe">Recept</string>
+    <string name="recipe_new">Nytt recept</string>
+    <string name="recipes_empty">Du har inga recept än. Sätt ihop en rätt av ingredienser, så kan du logga den per portion eller i gram.</string>
+    <string name="recipes_hint">Tryck på ett recept för att logga det, eller på pennan för att ändra det.</string>
+    <string name="recipe_log">logga</string>
+    <string name="recipe_unnamed">Recept utan namn</string>
+    <string name="recipe_row">Portioner: %1$s · %2$s kcal per portion</string>
+    <string name="recipe_no_ingredients">Inga ingredienser än</string>
+    <string name="recipe_edit">Ändra %1$s</string>
+    <string name="recipe_name">Rättens namn</string>
+    <string name="recipe_portions">Antal portioner</string>
+    <string name="recipe_ingredients">Ingredienser</string>
+    <string name="recipe_add_ingredient">Lägg till ingrediens</string>
+    <string name="recipe_edit_ingredient">Ändra ingrediens</string>
+    <string name="recipe_cooked">Färdig vikt (g)</string>
+    <string name="recipe_cooked_help_sum">Valfritt. Lämnar du fältet tomt räknas ingrediensernas vikt, %1$s g.</string>
+    <string name="recipe_cooked_help_needed">Valfritt. Fyll i vad den färdiga rätten väger för att kunna logga den i gram. Minst en ingrediens är angiven i portioner.</string>
+    <string name="recipe_cooked_error">Ett tal från 1 till %1$s</string>
+    <string name="recipe_total">Hela rätten</string>
+    <string name="recipe_per_portion">Per portion</string>
+    <string name="recipe_per_100">Per 100 g</string>
+    <string name="recipe_kcal_grams">%1$s kcal · %2$s g</string>
+    <string name="recipe_macros">%1$s g protein · %2$s g kolhydrater · %3$s g fett</string>
+    <plurals name="recipe_macros_missing">
+        <item quantity="one">%d ingrediens saknar makron, så rätten visas utan makron.</item>
+        <item quantity="other">%d ingredienser saknar makron, så rätten visas utan makron.</item>
+    </plurals>
+    <string name="recipe_delete">Ta bort receptet</string>
+    <string name="recipe_deleted">Receptet togs bort</string>
+    <string name="developer_on">Utvecklarläget är på</string>
+</resources>

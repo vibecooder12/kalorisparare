@@ -1,5 +1,6 @@
 package com.kalorisparare.app.ui
 
+import com.kalorisparare.app.ui.recipe.recipeEntries
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.map
@@ -100,6 +101,7 @@ private fun EntryProviderScope<NavKey>.features(shell: Shell) {
     historyEntries(shell)
     goalEntries(shell)
     settingsEntries(shell)
+    recipeEntries(shell)
 }
 
 private const val FADE_MILLIS = 150

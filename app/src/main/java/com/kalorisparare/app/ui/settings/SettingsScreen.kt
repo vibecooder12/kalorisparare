@@ -1,5 +1,8 @@
 package com.kalorisparare.app.ui.settings
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Switch
 import androidx.compose.foundation.selection.toggleable
 import androidx.annotation.StringRes
@@ -47,6 +50,7 @@ fun SettingsScreen(
     onTheme: (ThemeChoice) -> Unit,
     onBack: () -> Unit,
     onFeverTest: ((Boolean) -> Unit)? = null,
+    onVersionTap: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize()) {
         BackHeader(stringResource(R.string.settings), onBack)
@@ -103,7 +107,10 @@ fun SettingsScreen(
 
             HorizontalDivider(Modifier.padding(top = 8.dp))
             SectionTitle(R.string.about)
-            About(R.string.about_version_title, stringResource(R.string.about_version, appVersion()))
+            // Seven taps here unlock the developer's part. Nothing shows that it can be pressed.
+            Box(Modifier.pointerInput(onVersionTap) { detectTapGestures { onVersionTap() } }) {
+                About(R.string.about_version_title, stringResource(R.string.about_version, appVersion()))
+            }
             About(R.string.about_privacy_title, stringResource(R.string.about_privacy))
             About(
                 R.string.about_sources_title,

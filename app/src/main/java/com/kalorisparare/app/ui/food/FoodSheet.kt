@@ -82,12 +82,19 @@ fun FoodSheet(
     viewModel: FoodFormViewModel,
     onSearch: (Meal, String) -> Unit,
     onScan: (Meal) -> Unit,
+    onRecipes: (Meal) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val locale = appLocale()
     val prefill = state.prefill
     EntrySheet(
-        title = stringResource(if (state.editing) R.string.edit_food else R.string.add_food),
+        title = stringResource(
+            when {
+                state.forRecipe -> if (state.editing) R.string.recipe_edit_ingredient else R.string.recipe_add_ingredient
+                state.editing -> R.string.edit_food
+                else -> R.string.add_food
+            },
+        ),
         canSave = state.canSave,
         onSave = viewModel::save,
         onDelete = if (state.editing) viewModel::delete else null,
@@ -105,6 +112,12 @@ fun FoodSheet(
                 }
                 FindButton(painterResource(R.drawable.ic_barcode), stringResource(R.string.scan)) {
                     onScan(draft.meal)
+                }
+                // A recipe is not made of other recipes.
+                if (!state.forRecipe) {
+                    FindButton(painterResource(R.drawable.ic_recipe), stringResource(R.string.recipes)) {
+                        onRecipes(draft.meal)
+                    }
                 }
             }
         }
@@ -213,6 +226,8 @@ fun FoodSheet(
 
         MacroFields(state, viewModel)
 
+        // An ingredient belongs to no meal and is not kept as a food of its own.
+        if (state.forRecipe) return@EntrySheet
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Meal.entries.forEach {
                 FilterChip(

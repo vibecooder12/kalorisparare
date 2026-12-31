@@ -1,5 +1,6 @@
 package com.kalorisparare.app.ui.food
 
+import com.kalorisparare.app.data.RecipeIngredient
 import kotlin.math.roundToInt
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -64,6 +65,8 @@ sealed interface FoodFormResult {
 data class FoodFormState(
     val editing: Boolean,
     val prefill: FoodPrefill?,
+    /** True when the form is for an ingredient of a recipe, not for the diary. */
+    val forRecipe: Boolean = false,
     val draft: FoodDraft? = null,
     val savedFoods: List<SavedFood> = emptyList(),
     val failed: Boolean = false,
@@ -133,6 +136,13 @@ data class FoodFormState(
         get() = draft?.name?.isNotBlank() == true && totalOk && proteinOk && carbsOk && fatOk && portionSizeOk
 }
 
+/** An ingredient as the form works with it: a diary entry, on the day and meal that the form carries along. */
+fun RecipeIngredient.toEntry(date: LocalDate, meal: Meal) =
+    FoodEntry(id, date, meal, name, unitKcal, amount, unit, kcal, unitProtein, unitCarbs, unitFat)
+
+fun FoodEntry.toIngredient(recipeId: Long) =
+    RecipeIngredient(id, recipeId, name, unitKcal, amount, unit, kcal, unitProtein, unitCarbs, unitFat)
+
 private fun String.toPortionSize(): Double? = toDecimalOrNull()?.takeIf { it > 0 && it <= FoodUnit.GRAM.maxAmount }
 
 /**
@@ -146,7 +156,8 @@ class FoodFormViewModel(
     private val repository: Repository,
     private val locale: Locale,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(FoodFormState(editing = key.entryId != null, prefill = key.prefill))
+    private val _state =
+        MutableStateFlow(FoodFormState(editing = key.entryId != null, prefill = key.prefill, forRecipe = key.recipeId != null))
     val state: StateFlow<FoodFormState> = _state
 
     private var existing: FoodEntry? = null
@@ -158,7 +169,11 @@ class FoodFormViewModel(
             _state.update { it.copy(draft = restored ?: draftOf(null)) }
         } else {
             viewModelScope.launch {
-                val entry = repository.foodOn(key.date).first().firstOrNull { it.id == key.entryId }
+                val entry = if (key.recipeId != null) {
+                    repository.ingredient(key.entryId)?.toEntry(key.date, key.meal)
+                } else {
+                    repository.foodOn(key.date).first().firstOrNull { it.id == key.entryId }
+                }
                 existing = entry
                 _state.update {
                     if (entry == null) it.copy(result = FoodFormResult.Gone) else it.copy(draft = restored ?: draftOf(entry))
@@ -185,7 +200,15 @@ class FoodFormViewModel(
             amount = (entry?.amount ?: prefill?.amount ?: 1.0).short(locale),
             meal = entry?.meal ?: key.meal,
             remember = prefill?.remember ?: false,
-        )
+        ).let { draft ->
+            // A recipe is counted in portions from the start: one portion of the size it was made for.
+            val size = prefill?.servingAmount
+            if (entry == null && prefill?.startInPortions == true && prefill.unitKcal != null && size != null) {
+                perPortion(draft.copy(unit = FoodUnit.PORTION, amount = "1", portionSize = size.short(locale)), prefill, size)
+            } else {
+                draft
+            }
+        }
     }
 
     private fun edit(change: FoodFormState.(FoodDraft) -> FoodDraft) {
@@ -217,6 +240,14 @@ class FoodFormViewModel(
         // To one decimal, like the figures on a package.
         fun scaled(per100: Double?) =
             grams(per100?.let { ((it * size / 10).roundToInt() / 10.0).coerceAtMost(FoodUnit.PORTION.maxMacroGrams()) })
+        // A portion of exactly the size that the food came with is known as it is, without the rounding per 100.
+        if (prefill.portionKcal != null && size == prefill.servingAmount) {
+            val exact = prefill.portionMacros
+            return draft.copy(
+                kcal = prefill.portionKcal.toString(),
+                protein = grams(exact?.protein), carbs = grams(exact?.carbs), fat = grams(exact?.fat),
+            )
+        }
         return draft.copy(
             kcal = (prefill.unitKcal!! * size / 100).roundToInt().toString(),
             protein = scaled(prefill.macros?.protein),
@@ -298,13 +329,19 @@ class FoodFormViewModel(
             unitFat = state.macros?.fat,
         )
         finish(FoodFormResult.Saved(entry.date)) {
-            repository.logFood(entry, draft.remember && !state.alreadySaved, key.prefill?.barcode)
+            if (key.recipeId != null) {
+                repository.saveIngredient(entry.toIngredient(key.recipeId))
+            } else {
+                repository.logFood(entry, draft.remember && !state.alreadySaved, key.prefill?.barcode)
+            }
         }
     }
 
     fun delete() {
         val entry = existing ?: return
-        finish(FoodFormResult.Deleted(entry)) { repository.deleteFood(entry) }
+        finish(FoodFormResult.Deleted(entry)) {
+            if (key.recipeId != null) repository.deleteIngredient(entry.id) else repository.deleteFood(entry)
+        }
     }
 
     /**

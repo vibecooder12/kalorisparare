@@ -173,6 +173,22 @@ class MigrationTest {
         }
     }
 
+    @Test fun everyRowOfVersion4IsKeptInVersion5WhichHasEmptyRecipeTables() {
+        createVersion2()
+        legacyWeight = { 82.5 }
+        migrateToVersion3()
+        helper.runMigrationsAndValidate(file, 4, true).close()
+        val tables = listOf("food_entry", "exercise_entry", "saved_food", "goal_change", "weight_entry")
+        val before = stored { db -> tables.associateWith { db.rows(it) } }
+        helper.runMigrationsAndValidate(file, 5, true).close()
+        val after = stored { db -> (tables + listOf("recipe", "recipe_ingredient")).associateWith { db.rows(it) } }
+
+        for (table in tables) assertEquals(table, before.getValue(table), after.getValue(table))
+        assertTrue(before.getValue("food_entry").isNotEmpty())
+        assertTrue(after.getValue("recipe").isEmpty())
+        assertTrue(after.getValue("recipe_ingredient").isEmpty())
+    }
+
     @Test fun theDiaryOfVersion2OpensInTheAppWithItsWeight() = runBlocking {
         createVersion2()
         settings.edit {

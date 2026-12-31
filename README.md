@@ -7,7 +7,8 @@ Android app for logging food and exercise against a daily calorie goal. The diar
 - **Macro goal**: a balanced split by default (20 % protein, 50 % carbs, 30 % fat), or a preset: high protein, high carb, low carb, LCHF or keto. The diary shows each macro's grams against the goal
 - **Goal weight**: set on the weight tab, with the time left to it. The pace comes from the weigh-ins of the last four weeks when the user weighs in regularly, otherwise from the weekly change of the calorie goal (10 kg at 1 kg a week is 10 weeks)
 - **Portions**: a product logged in portions gets its calories and macros per portion counted from its figures per 100 g or ml and the portion's size, which the database tells or the user fills in
-- **Fever mode**: every second Saturday, counted from 2 January 2027, is a fever day if the calorie goal was kept the 13 days before it: 700 kcal extra that day, and neon colours around the edges of the app. Debug builds have a switch under Settings that makes today a fever day
+- **Recipes**: a dish put together from ingredients (searched, scanned or typed), with its number of portions and, optionally, its finished weight. It is logged by the portion or in grams
+- **Fever mode**: every second Saturday, counted from 2 January 2027, is a fever day if the calorie goal was kept the 13 days before it: 700 kcal extra that day, and neon colours around the edges of the app. Settings has a developer switch that makes today a fever day: always in debug builds, and in release builds after seven taps on the version
 - **Food search**: 2,600 Swedish foods and dishes offline, and packaged products online
 - **Barcode scanner**: finds packaged products; unknown ones are remembered after you fill them in once
 - **Training activities**: 60 activities with calories per minute worked out from your weight; give the minutes and get the calories, or type your own number
@@ -105,6 +106,6 @@ Kotlin and Jetpack Compose, in `app/src/main/java/com/kalorisparare/app`:
 
 The texts are in `app/src/main/res/values` (English) and `values-sv` (Swedish), one file per feature beside the shared `strings.xml`.
 
-A goal applies from the day it is saved, so earlier days keep the goal they had. When the database changes, raise the version in `Database.kt` and add a migration with a test in `MigrationTest`; the exported schemas are in `app/schemas`. Version 3 moved the weight from the goal settings into the weight log, inside the migration (`WeightsMigration`). Version 4 added protein, carbs and fat to diary entries and saved foods; entries from before have none, and the macro chart says how many are left out.
+A goal applies from the day it is saved, so earlier days keep the goal they had. When the database changes, raise the version in `Database.kt` and add a migration with a test in `MigrationTest`; the exported schemas are in `app/schemas`. Version 3 moved the weight from the goal settings into the weight log, inside the migration (`WeightsMigration`). Version 5 added the tables `recipe` and `recipe_ingredient`. Version 4 added protein, carbs and fat to diary entries and saved foods; entries from before have none, and the macro chart says how many are left out.
 
 The activities' intensities come from the 2024 Adult Compendium of Physical Activities; Om appen names this and the open-source libraries.

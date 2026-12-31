@@ -1,5 +1,6 @@
 package com.kalorisparare.app.ui.scan
 
+import com.kalorisparare.app.ui.recipe.RecipeEditor
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -25,7 +26,12 @@ import java.time.LocalDate
  * @property date the day and [meal] that the food is for.
  */
 @Serializable
-data class Scan(@Serializable(with = DateSerializer::class) val date: LocalDate, val meal: Meal) : NavKey
+data class Scan(
+    @Serializable(with = DateSerializer::class) val date: LocalDate,
+    val meal: Meal,
+    /** Set when the food is for an ingredient of that recipe. */
+    val recipeId: Long? = null,
+) : NavKey
 
 fun EntryProviderScope<NavKey>.scanEntries(shell: Shell) {
     entry<Scan> { key ->
@@ -35,10 +41,18 @@ fun EntryProviderScope<NavKey>.scanEntries(shell: Shell) {
 
         // The form takes the scanner's place: back from it must not start the camera, which would read the same
         // barcode and ask Open Food Facts once more.
-        fun fillIn(form: FoodForm) = shell.navigator.replaceAll(form)
+        fun fillIn(form: FoodForm) {
+            // For an ingredient, the recipe stays open under the form.
+            if (key.recipeId != null) {
+                shell.navigator.open(RecipeEditor(key.recipeId, key.date, key.meal))
+                shell.navigator.open(form)
+            } else {
+                shell.navigator.replaceAll(form)
+            }
+        }
         val found = lookup as? Lookup.Found
         LaunchedEffect(found) {
-            if (found != null) fillIn(FoodForm(key.date, key.meal, prefill = found.prefill))
+            if (found != null) fillIn(FoodForm(key.date, key.meal, recipeId = key.recipeId, prefill = found.prefill))
         }
 
         ScanScreen(
@@ -46,9 +60,9 @@ fun EntryProviderScope<NavKey>.scanEntries(shell: Shell) {
             onBarcode = viewModel::scanned,
             onRetry = viewModel::retry,
             onFillIn = { barcode ->
-                fillIn(FoodForm(key.date, key.meal, prefill = unknownProduct(barcode).copy(notice = null)))
+                fillIn(FoodForm(key.date, key.meal, recipeId = key.recipeId, prefill = unknownProduct(barcode).copy(notice = null)))
             },
-            onTypeNumber = { shell.navigator.replace(Search(key.date, key.meal)) },
+            onTypeNumber = { shell.navigator.replace(Search(key.date, key.meal, recipeId = key.recipeId)) },
             onBack = shell.navigator::back,
         )
     }

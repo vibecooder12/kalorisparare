@@ -1,5 +1,7 @@
 package com.kalorisparare.app.ui.food
 
+import com.kalorisparare.app.ui.recipe.Recipes
+import com.kalorisparare.app.ui.recipe.RecipeEditor
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
@@ -32,6 +34,8 @@ import java.time.LocalDate
  * @property meal the meal that is chosen when the form opens.
  * @property entryId the entry to change, or null to add a new one.
  * @property prefill what a search or a scan found, for a new entry.
+ * @property recipeId set when the form is for an ingredient of that recipe instead of the diary. [entryId] is then
+ *   the ingredient to change, and [date] and [meal] are only carried along.
  */
 @Serializable
 data class FoodForm(
@@ -39,6 +43,7 @@ data class FoodForm(
     val meal: Meal,
     val entryId: Long? = null,
     val prefill: FoodPrefill? = null,
+    val recipeId: Long? = null,
 ) : NavKey
 
 /** Something the user should know about a food that was looked up by barcode. */
@@ -57,6 +62,11 @@ data class FoodPrefill(
     val remember: Boolean = false,
     val notice: PrefillNotice? = null,
     val macros: UnitMacros? = null,
+    /** True for a food that is logged by the portion first, such as a recipe: the form opens counted in portions. */
+    val startInPortions: Boolean = false,
+    /** What one portion of [servingAmount] holds when that is known exactly, and not only through the figures per 100. */
+    val portionKcal: Int? = null,
+    val portionMacros: UnitMacros? = null,
 )
 
 fun Product.toPrefill() = FoodPrefill(
@@ -85,9 +95,24 @@ fun EntryProviderScope<NavKey>.foodEntries(shell: Shell) {
         val undo = stringResource(R.string.undo)
         LaunchedEffect(state.result) {
             when (val result = state.result) {
-                is FoodFormResult.Saved -> shell.navigator.showDay(result.date)
+                is FoodFormResult.Saved -> {
+                    // An ingredient goes back to its recipe, closing the search it may have come through.
+                    if (key.recipeId != null) {
+                        shell.navigator.open(RecipeEditor(key.recipeId, key.date, key.meal))
+                    } else {
+                        shell.navigator.showDay(result.date)
+                    }
+                }
                 is FoodFormResult.Deleted -> {
-                    shell.messages.show(deleted, undo) { stored { repository.restoreFood(result.entry) } }
+                    shell.messages.show(deleted, undo) {
+                        stored {
+                            if (key.recipeId != null) {
+                                repository.saveIngredient(result.entry.toIngredient(key.recipeId))
+                            } else {
+                                repository.restoreFood(result.entry)
+                            }
+                        }
+                    }
                     shell.navigator.back()
                 }
                 FoodFormResult.Gone -> shell.navigator.back()
@@ -98,8 +123,9 @@ fun EntryProviderScope<NavKey>.foodEntries(shell: Shell) {
         FoodSheet(
             state = state,
             viewModel = viewModel,
-            onSearch = { meal, name -> shell.navigator.open(Search(key.date, meal, name)) },
-            onScan = { meal -> shell.navigator.open(Scan(key.date, meal)) },
+            onSearch = { meal, name -> shell.navigator.open(Search(key.date, meal, name, key.recipeId)) },
+            onScan = { meal -> shell.navigator.open(Scan(key.date, meal, key.recipeId)) },
+            onRecipes = { meal -> shell.navigator.open(Recipes(key.date, meal)) },
             onDismiss = shell.navigator::back,
         )
     }

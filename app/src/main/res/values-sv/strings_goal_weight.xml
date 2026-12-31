@@ -23,6 +23,6 @@
     <string name="goal_weight_unknown_away">Dina senaste invägningar går inte mot målvikten, och det finns ingen veckotakt under Mål att räkna på.</string>
     <string name="portion_size_g">Portionens storlek (g)</string>
     <string name="portion_size_ml">Portionens storlek (ml)</string>
-    <string name="portion_size_help_g">Varan har %1$s kcal per 100 g. Fyll i vad en portion väger, så räknas kalorier och makron per portion ut.</string>
-    <string name="portion_size_help_ml">Varan har %1$s kcal per 100 ml. Fyll i hur stor en portion är, så räknas kalorier och makron per portion ut.</string>
+    <string name="portion_size_help_g">%1$s kcal per 100 g. Fyll i vad en portion väger, så räknas kalorier och makron per portion ut.</string>
+    <string name="portion_size_help_ml">%1$s kcal per 100 ml. Fyll i hur stor en portion är, så räknas kalorier och makron per portion ut.</string>
 </resources>

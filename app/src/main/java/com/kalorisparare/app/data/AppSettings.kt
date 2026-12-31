@@ -52,6 +52,16 @@ class AppSettings(private val file: DataStore<Preferences>) {
         .map { stored -> MacroPreset.entries.firstOrNull { it.name == stored[macroKey] } ?: MacroPreset.BALANCED }
         .distinctUntilChanged()
 
+    private val developerKey = booleanPreferencesKey("developer")
+
+    /** True once the user has unlocked the developer's part of the settings. */
+    val developer: Flow<Boolean> = stored.map { it[developerKey] ?: false }.distinctUntilChanged()
+
+    /** @throws IOException if the choice can't be stored. */
+    suspend fun setDeveloper(on: Boolean) {
+        file.edit { it[developerKey] = on }
+    }
+
     /** The developer's switch that makes today a fever day. Off until it is turned on. */
     val feverTest: Flow<Boolean> = stored.map { it[feverTestKey] ?: false }.distinctUntilChanged()
 

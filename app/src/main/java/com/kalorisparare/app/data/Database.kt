@@ -1,5 +1,6 @@
 package com.kalorisparare.app.data
 
+import androidx.room.Update
 import androidx.room.AutoMigration
 import androidx.room.ColumnInfo
 import androidx.room.Dao
@@ -91,6 +92,42 @@ data class SavedFood(
     val unitFat: Double? = null,
 ) {
     val unitMacros: UnitMacros? get() = UnitMacros(unitProtein, unitCarbs, unitFat).orNull()
+}
+
+/**
+ * A dish that the user has put together from ingredients, to log by the portion or by weight.
+ *
+ * @property name what the user calls it. Empty until they have typed one.
+ * @property portions how many portions the whole dish makes.
+ * @property cookedGrams what the finished dish weighs, if the user has said so. Without it, the dish weighs what
+ *   its ingredients do, when they are all given by weight.
+ */
+@Entity(tableName = "recipe")
+data class Recipe(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String = "",
+    val portions: Double = 1.0,
+    val cookedGrams: Double? = null,
+)
+
+/** One ingredient of a [Recipe], with the same figures as a diary entry of that food. */
+@Entity(tableName = "recipe_ingredient", indices = [Index("recipeId")])
+data class RecipeIngredient(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val recipeId: Long,
+    val name: String,
+    val unitKcal: Int,
+    val amount: Double,
+    val unit: FoodUnit,
+    val kcal: Int,
+    val unitProtein: Double? = null,
+    val unitCarbs: Double? = null,
+    val unitFat: Double? = null,
+) {
+    val unitMacros: UnitMacros? get() = UnitMacros(unitProtein, unitCarbs, unitFat).orNull()
+
+    /** The grams in the ingredient, or null when it has no macros. */
+    val macros: Macros? get() = unitMacros?.total(amount, unit)
 }
 
 @Entity(tableName = "goal_change")
@@ -217,6 +254,45 @@ interface DiaryDao {
     @Query("DELETE FROM weight_entry WHERE date = :date")
     suspend fun deleteWeight(date: LocalDate)
 
+    @Query("SELECT * FROM recipe ORDER BY id DESC")
+    fun recipes(): Flow<List<Recipe>>
+
+    @Query("SELECT * FROM recipe_ingredient ORDER BY id")
+    fun ingredients(): Flow<List<RecipeIngredient>>
+
+    /** Returns the id of the new recipe. */
+    @Insert suspend fun insertRecipe(recipe: Recipe): Long
+
+    @Update suspend fun updateRecipe(recipe: Recipe)
+
+    @Query("DELETE FROM recipe WHERE id = :id")
+    suspend fun deleteRecipeRow(id: Long)
+
+    @Query("DELETE FROM recipe_ingredient WHERE recipeId = :recipeId")
+    suspend fun deleteIngredientsOf(recipeId: Long)
+
+    @Query("SELECT * FROM recipe_ingredient WHERE id = :id")
+    suspend fun ingredient(id: Long): RecipeIngredient?
+
+    @Upsert suspend fun upsertIngredient(ingredient: RecipeIngredient)
+
+    @Query("DELETE FROM recipe_ingredient WHERE id = :id")
+    suspend fun deleteIngredient(id: Long)
+
+    /** Takes a recipe away together with its ingredients. */
+    @Transaction
+    suspend fun deleteRecipe(id: Long) {
+        deleteIngredientsOf(id)
+        deleteRecipeRow(id)
+    }
+
+    /** Puts a recipe back as it was, ingredients and all, for undo. */
+    @Transaction
+    suspend fun restoreRecipe(recipe: Recipe, ingredients: List<RecipeIngredient>) {
+        insertRecipe(recipe)
+        ingredients.forEach { upsertIngredient(it) }
+    }
+
     /** Applies [goal] from its day on. The [weight] it was worked out from is logged with it, if it is a new one. */
     @Transaction
     suspend fun saveGoal(goal: GoalChangeRow, weight: WeightEntry?) {
@@ -265,13 +341,18 @@ class WeightsMigration(
 }
 
 @Database(
-    entities = [FoodEntry::class, ExerciseEntry::class, SavedFood::class, GoalChangeRow::class, WeightEntry::class],
-    version = 4,
+    entities = [
+        FoodEntry::class, ExerciseEntry::class, SavedFood::class, GoalChangeRow::class, WeightEntry::class,
+        Recipe::class, RecipeIngredient::class,
+    ],
+    version = 5,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = UnitsMigration::class),
         AutoMigration(from = 2, to = 3, spec = WeightsMigration::class),
         // Version 4 adds protein, carbohydrates and fat to diary entries and saved foods. Older rows have none.
         AutoMigration(from = 3, to = 4),
+        // Version 5 has recipes and their ingredients, in two new tables.
+        AutoMigration(from = 4, to = 5),
     ],
 )
 @TypeConverters(Converters::class)

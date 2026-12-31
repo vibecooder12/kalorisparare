@@ -44,10 +44,11 @@ Keep scripts and screenshots outside the project, in a folder that survives a re
 - **A suggested goal is offered, never applied by itself.** When the weight changes, the goal form shows the new suggestion and the goal stays until the user accepts.
 - **What is open must survive Android putting the app away.** Screens are keys, each in its feature's folder, and a form keeps its draft in the saved state. The `@Serializable` classes under `ui/` keep their names in the release build (`app/proguard-rules.pro`).
 - **Macros are optional and never invented.** An entry without them stays without (`FoodEntry.macros` is null), is left out of the macro chart and is counted in its note. Macro shares are counted in calories (4, 4 and 9 kcal per gram).
-- **Fever mode is counted, not stored** (`domain/Fever.kt`): `Repository.summaries` adds the bonus to a day's `DaySummary`, so the diary, the history and the edges agree. A day keeps its goal only if food was logged. The developer's switch (`fever_test` in `app_settings`) is shown in debuggable builds only.
+- **Fever mode is counted, not stored** (`domain/Fever.kt`): `Repository.summaries` adds the bonus to a day's `DaySummary`, so the diary, the history and the edges agree. A day keeps its goal only if food was logged. The developer's switch (`fever_test` in `app_settings`) is shown in debuggable builds, and in release builds once seven taps on the version have set `developer` in `app_settings`.
 - **The macro goal** is a preset stored by its enum name in `app_settings` (`MacroPreset`): keep the names.
 - **The goal weight** is `goal_weight_kg` in `app_settings`; the time to it is counted, not stored (`domain/GoalWeight.kt`).
 - **A product's portion is counted, never guessed** (`FoodFormViewModel.perPortion`): calories per portion come from the figures per 100 and a portion size from the database or the user. Without a size the field stays empty.
+- **A recipe's ingredient is entered in the food form** (`FoodForm.recipeId`), so search, scan and saved foods work there too; `Search` and `Scan` carry the recipe along. The editor stores every usable change at once. A dish has macros only if every ingredient has them.
 - **Calorie suggestions** never go below 1,200 kcal for women or 1,500 kcal for men, and cover ages 18 to 100 only.
 
 ## With the crew

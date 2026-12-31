@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recipes">Recipes</string>
+    <string name="recipe">Recipe</string>
+    <string name="recipe_new">New recipe</string>
+    <string name="recipes_empty">You have no recipes yet. Put a dish together from ingredients, and you can log it by the portion or in grams.</string>
+    <string name="recipes_hint">Press a recipe to log it, or the pen to change it.</string>
+    <string name="recipe_log">log</string>
+    <string name="recipe_unnamed">Recipe without a name</string>
+    <string name="recipe_row">Portions: %1$s · %2$s kcal per portion</string>
+    <string name="recipe_no_ingredients">No ingredients yet</string>
+    <string name="recipe_edit">Change %1$s</string>
+    <string name="recipe_name">Name of the dish</string>
+    <string name="recipe_portions">Number of portions</string>
+    <string name="recipe_ingredients">Ingredients</string>
+    <string name="recipe_add_ingredient">Add ingredient</string>
+    <string name="recipe_edit_ingredient">Change ingredient</string>
+    <string name="recipe_cooked">Finished weight (g)</string>
+    <string name="recipe_cooked_help_sum">Optional. Left empty, the weight of the ingredients is used, %1$s g.</string>
+    <string name="recipe_cooked_help_needed">Optional. Fill in what the finished dish weighs to be able to log it in grams. At least one ingredient is given in portions.</string>
+    <string name="recipe_cooked_error">A number from 1 to %1$s</string>
+    <string name="recipe_total">The whole dish</string>
+    <string name="recipe_per_portion">Per portion</string>
+    <string name="recipe_per_100">Per 100 g</string>
+    <string name="recipe_kcal_grams">%1$s kcal · %2$s g</string>
+    <string name="recipe_macros">%1$s g protein · %2$s g carbs · %3$s g fat</string>
+    <plurals name="recipe_macros_missing">
+        <item quantity="one">%d ingredient has no macros, so the dish is shown without macros.</item>
+        <item quantity="other">%d ingredients have no macros, so the dish is shown without macros.</item>
+    </plurals>
+    <string name="recipe_delete">Delete the recipe</string>
+    <string name="recipe_deleted">The recipe was deleted</string>
+    <string name="developer_on">Developer mode is on</string>
+</resources>

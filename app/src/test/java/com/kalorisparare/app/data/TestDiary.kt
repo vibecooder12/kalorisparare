@@ -92,6 +92,10 @@ class InMemoryDiaryDao : DiaryDao {
         val foodId: Long = 0,
         val exerciseId: Long = 0,
         val savedId: Long = 0,
+        val recipes: List<Recipe> = emptyList(),
+        val ingredients: List<RecipeIngredient> = emptyList(),
+        val recipeId: Long = 0,
+        val ingredientId: Long = 0,
     )
 
     private val stored = MutableStateFlow(Tables())
@@ -106,6 +110,8 @@ class InMemoryDiaryDao : DiaryDao {
     val savedFoodRows: List<SavedFood> get() = stored.value.saved
     val goalRows: List<GoalChangeRow> get() = stored.value.goals
     val weightRows: List<WeightEntry> get() = stored.value.weights
+    val recipeRows: List<Recipe> get() = stored.value.recipes
+    val ingredientRows: List<RecipeIngredient> get() = stored.value.ingredients
 
     private fun <T> watch(select: Tables.() -> T): Flow<T> = stored.map { it.select() }.distinctUntilChanged()
 
@@ -196,6 +202,40 @@ class InMemoryDiaryDao : DiaryDao {
 
     override suspend fun upsertGoal(goal: GoalChangeRow) =
         change { copy(goals = goals.filterNot { it.fromDate == goal.fromDate } + goal) }
+
+    override fun recipes() = watch { recipes.sortedByDescending { it.id } }
+
+    override fun ingredients() = watch { ingredients.sortedBy { it.id } }
+
+    override suspend fun insertRecipe(recipe: Recipe): Long {
+        change {
+            val id = if (recipe.id == 0L) recipeId + 1 else recipe.id
+            copy(recipes = recipes + recipe.copy(id = id), recipeId = maxOf(recipeId, id))
+        }
+        return read { if (recipe.id == 0L) recipeId else recipe.id }
+    }
+
+    override suspend fun updateRecipe(recipe: Recipe) =
+        change { copy(recipes = recipes.map { if (it.id == recipe.id) recipe else it }) }
+
+    override suspend fun deleteRecipeRow(id: Long) = change { copy(recipes = recipes.filterNot { it.id == id }) }
+
+    override suspend fun deleteIngredientsOf(recipeId: Long) =
+        change { copy(ingredients = ingredients.filterNot { it.recipeId == recipeId }) }
+
+    override suspend fun ingredient(id: Long) = read { ingredients.firstOrNull { it.id == id } }
+
+    override suspend fun upsertIngredient(ingredient: RecipeIngredient) = change {
+        val id = if (ingredient.id == 0L) ingredientId + 1 else ingredient.id
+        copy(ingredients = ingredients.filterNot { it.id == id } + ingredient.copy(id = id), ingredientId = maxOf(ingredientId, id))
+    }
+
+    override suspend fun deleteIngredient(id: Long) = change { copy(ingredients = ingredients.filterNot { it.id == id }) }
+
+    override suspend fun deleteRecipe(id: Long) = inTransaction { super.deleteRecipe(id) }
+
+    override suspend fun restoreRecipe(recipe: Recipe, ingredients: List<RecipeIngredient>) =
+        inTransaction { super.restoreRecipe(recipe, ingredients) }
 
     override fun weights() = watch { weights.sortedBy { it.date } }
 

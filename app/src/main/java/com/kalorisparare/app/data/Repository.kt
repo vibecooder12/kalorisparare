@@ -1,5 +1,6 @@
 package com.kalorisparare.app.data
 
+import com.kalorisparare.app.domain.RecipeWithIngredients
 import com.kalorisparare.app.domain.DaySummary
 import com.kalorisparare.app.domain.FEVER_STREAK_DAYS
 import com.kalorisparare.app.domain.withFever
@@ -125,6 +126,21 @@ class Repository(
     suspend fun saveExercise(entry: ExerciseEntry) = dao.upsertExercise(entry)
     suspend fun deleteExercise(entry: ExerciseEntry) = dao.deleteExercise(entry)
     suspend fun deleteSavedFood(food: SavedFood) = dao.deleteSaved(food)
+
+    /** The user's recipes with their ingredients, the newest first. */
+    val recipes: Flow<List<RecipeWithIngredients>> = combine(dao.recipes(), dao.ingredients()) { recipes, ingredients ->
+        val byRecipe = ingredients.groupBy { it.recipeId }
+        recipes.map { RecipeWithIngredients(it, byRecipe[it.id].orEmpty()) }
+    }
+
+    /** Makes an empty recipe and returns its id. */
+    suspend fun newRecipe(): Long = dao.insertRecipe(Recipe())
+    suspend fun updateRecipe(recipe: Recipe) = dao.updateRecipe(recipe)
+    suspend fun deleteRecipe(id: Long) = dao.deleteRecipe(id)
+    suspend fun restoreRecipe(recipe: RecipeWithIngredients) = dao.restoreRecipe(recipe.recipe, recipe.ingredients)
+    suspend fun ingredient(id: Long): RecipeIngredient? = dao.ingredient(id)
+    suspend fun saveIngredient(ingredient: RecipeIngredient) = dao.upsertIngredient(ingredient)
+    suspend fun deleteIngredient(id: Long) = dao.deleteIngredient(id)
 
     /**
      * Logs [kg] as the weight of [date], in place of the one that day had. It is kept with one decimal.

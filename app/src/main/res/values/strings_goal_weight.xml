@@ -23,6 +23,6 @@
     <string name="goal_weight_unknown_away">Your latest weigh-ins are not moving towards the goal weight, and there is no weekly pace under Goal to count on.</string>
     <string name="portion_size_g">Size of a portion (g)</string>
     <string name="portion_size_ml">Size of a portion (ml)</string>
-    <string name="portion_size_help_g">The product has %1$s kcal per 100 g. Fill in what a portion weighs, and the calories and macros per portion are worked out.</string>
-    <string name="portion_size_help_ml">The product has %1$s kcal per 100 ml. Fill in how large a portion is, and the calories and macros per portion are worked out.</string>
+    <string name="portion_size_help_g">%1$s kcal per 100 g. Fill in what a portion weighs, and the calories and macros per portion are worked out.</string>
+    <string name="portion_size_help_ml">%1$s kcal per 100 ml. Fill in how large a portion is, and the calories and macros per portion are worked out.</string>
 </resources>
