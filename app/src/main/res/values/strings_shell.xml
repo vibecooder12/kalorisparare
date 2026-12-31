@@ -11,10 +11,14 @@
     <string name="about_version_title">Version</string>
     <string name="about_version">Kalorispårare %1$s</string>
     <string name="about_privacy_title">What leaves the phone</string>
-    <string name="about_privacy">What you log is stored on this phone only. The app has no accounts, no ads and no tracking. The only things it sends are what you search for among packaged products and the barcodes you scan or type in. They go to Open Food Facts.</string>
+    <string name="about_privacy">What you log is stored on this phone only. It is left out of cloud backups. When you move to a new phone, the diary and the settings can go along, straight from the old phone to the new one. The app has no accounts, no ads and no tracking. The only things it sends are what you search for among packaged products and the barcodes you scan or type in. They go to Open Food Facts.</string>
     <string name="about_sources_title">Sources</string>
     <string name="about_food_sources">Foods and dishes come from the Swedish Food Agency\'s food database (CC BY 4.0). Packaged products come from Open Food Facts (ODbL), where volunteers add them, so compare with the package.</string>
     <string name="about_goal_source">The suggested goal is worked out with the Mifflin-St Jeor equation. It is an estimate, not medical advice.</string>
+    <string name="about_licenses_title">Open source</string>
+    <string name="about_licenses_intro">The app is built with these open-source parts. Each is used under the Apache License, Version 2.0.</string>
+    <string name="about_licenses_parts">AndroidX and Jetpack Compose, with Navigation, Room, DataStore and CameraX (The Android Open Source Project)\nKotlin and the kotlinx libraries for coroutines and serialization (JetBrains and contributors)\nzxing-cpp, which reads the barcodes (the ZXing and zxing-cpp authors)\nMaterial Symbols, the icons (Google)</string>
+    <string name="about_licenses_where">The licence can be read at apache.org/licenses/LICENSE-2.0</string>
     <string name="log_weight">Log weight</string>
     <string name="could_not_save">That could not be saved. The phone\'s storage may be full.</string>
     <string name="number_invalid">Not a number that can be used here.</string>

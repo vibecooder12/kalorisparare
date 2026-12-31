@@ -1,0 +1,170 @@
+package com.kalorisparare.app.ui.nav
+
+import android.content.Context
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.room.Room
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.kalorisparare.app.AppContainer
+import com.kalorisparare.app.R
+import com.kalorisparare.app.data.AppDatabase
+import com.kalorisparare.app.data.AppSettings
+import com.kalorisparare.app.data.HttpResult
+import com.kalorisparare.app.data.OpenFoodFacts
+import com.kalorisparare.app.data.Repository
+import com.kalorisparare.app.data.SettingsStore
+import com.kalorisparare.app.data.SwedishFoods
+import com.kalorisparare.app.data.WeightsMigration
+import com.kalorisparare.app.ui.App
+import com.kalorisparare.app.domain.FoodUnit
+import com.kalorisparare.app.ui.AppTheme
+import com.kalorisparare.app.ui.grouped
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.time.LocalDate
+import java.util.Locale
+import java.util.UUID
+
+/**
+ * The main paths through the whole app, on a diary of its own that exists in memory only. The texts are read from
+ * the app's resources, so the tests hold in every language and when a wording changes.
+ */
+@RunWith(AndroidJUnit4::class)
+class AppPathsTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val day = LocalDate.of(2026, 6, 15)
+    private val files = File(context.cacheDir, "paths-${UUID.randomUUID()}").apply { mkdirs() }
+    private val database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+        .addAutoMigrationSpec(WeightsMigration({ null }))
+        .build()
+    private val repository = Repository(
+        database.diary(),
+        SettingsStore(PreferenceDataStoreFactory.create { File(files, "goal.preferences_pb") }),
+        SwedishFoods { context.assets.open("livsmedel.tsv") },
+        // No test reaches the network.
+        OpenFoodFacts { HttpResult(503, "") },
+        { day },
+    )
+    private val container = AppContainer(
+        repository,
+        AppSettings(PreferenceDataStoreFactory.create { File(files, "app.preferences_pb") }),
+        { day },
+    )
+
+    private fun text(id: Int, vararg args: Any) = context.getString(id, *args)
+    private val addToBreakfast get() = text(R.string.add_food_to, text(R.string.meal_breakfast))
+
+    @Before fun open() {
+        compose.setContent { AppTheme(dark = false) { App(container) } }
+    }
+
+    @After fun close() {
+        database.close()
+        files.deleteRecursively()
+    }
+
+    private fun field(label: Int) = compose.onNode(hasSetTextAction() and hasText(text(label)))
+
+    private fun addPorridge() {
+        compose.onNodeWithContentDescription(addToBreakfast).performClick()
+        field(R.string.food_name).performTextInput("Porridge")
+        field(R.string.kcal_per_portion).performTextInput("250")
+        compose.onNodeWithText(text(R.string.save)).performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Porridge")).fetchSemanticsNodes().size == 1 }
+    }
+
+    @Test fun addingFoodPutsItInTheDiaryAndClosesTheForm() {
+        addPorridge()
+
+        compose.onNodeWithText("Porridge").assertIsDisplayed()
+        compose.onNodeWithContentDescription(addToBreakfast).assertIsDisplayed()
+        val stored = runBlocking { repository.foodOn(day).first() }.single()
+        assertEquals(listOf("Porridge", 250), listOf(stored.name, stored.kcal))
+    }
+
+    @Test fun anEntryIsChangedFromItsRow() {
+        addPorridge()
+
+        compose.onNodeWithText("Porridge").performClick()
+        compose.onNodeWithText(text(R.string.edit_food)).assertIsDisplayed()
+        compose.onNode(hasSetTextAction() and hasText("250")).performTextReplacement("300")
+        compose.onNodeWithText(text(R.string.save)).performScrollTo().performClick()
+
+        compose.waitUntil(5_000) { runBlocking { repository.foodOn(day).first() }.single().kcal == 300 }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText(text(R.string.edit_food))).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Porridge").assertIsDisplayed()
+    }
+
+    @Test fun aDeletedEntryComesBackWithUndo() {
+        addPorridge()
+
+        compose.onNodeWithText("Porridge").performClick()
+        compose.onNodeWithText(text(R.string.delete)).performScrollTo().performClick()
+        compose.waitUntil(5_000) { runBlocking { repository.foodOn(day).first() }.isEmpty() }
+        compose.onNodeWithText(text(R.string.entry_deleted)).assertIsDisplayed()
+
+        compose.onNodeWithText(text(R.string.undo)).performClick()
+        compose.waitUntil(5_000) { runBlocking { repository.foodOn(day).first() }.size == 1 }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Porridge")).fetchSemanticsNodes().size == 1 }
+    }
+
+    @Test fun theKeyboardsNextKeyGoesThroughTheFoodFormAndAWrongNumberIsToldInWords() {
+        compose.onNodeWithContentDescription(addToBreakfast).performClick()
+        field(R.string.food_name).performTextInput("Porridge")
+        field(R.string.food_name).performImeAction()
+        field(R.string.kcal_per_portion).assertIsFocused()
+        field(R.string.kcal_per_portion).performTextInput("99999")
+        val locale = Locale.forLanguageTag(text(R.string.locale_tag))
+        val allowed = text(R.string.number_whole_range, 0.grouped(locale), FoodUnit.PORTION.maxKcal.grouped(locale))
+        compose.onNodeWithText(allowed, substring = true).assertExists()
+        compose.onNodeWithText(text(R.string.save)).assertIsNotEnabled()
+
+        field(R.string.kcal_per_portion).performTextReplacement("250")
+        field(R.string.kcal_per_portion).performImeAction()
+        field(R.string.portions).assertIsFocused()
+        compose.onNodeWithText(text(R.string.save)).assertIsEnabled()
+    }
+
+    @Test fun aTabIsFoundTheWayItWasLeft() {
+        compose.onNodeWithText(text(R.string.tab_goal)).performClick()
+        field(R.string.birth_year).performScrollTo().performTextInput("1985")
+
+        compose.onNodeWithText(text(R.string.tab_day)).performClick()
+        compose.onNodeWithContentDescription(addToBreakfast).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.tab_goal)).performClick()
+
+        compose.onNode(hasSetTextAction() and hasText("1985")).assertIsDisplayed()
+    }
+
+    @Test fun theGearOpensSettingsAndBackReturns() {
+        compose.onNodeWithContentDescription(text(R.string.settings)).performClick()
+        compose.onNodeWithText(text(R.string.theme_dark)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.about)).assertIsDisplayed()
+
+        compose.onNodeWithContentDescription(text(R.string.back)).performClick()
+        compose.onNodeWithContentDescription(addToBreakfast).assertIsDisplayed()
+    }
+}

@@ -80,6 +80,13 @@ fun SettingsScreen(state: SettingsState, onTheme: (ThemeChoice) -> Unit, onBack:
                 R.string.about_sources_title,
                 stringResource(R.string.about_food_sources),
                 stringResource(R.string.about_goal_source),
+                stringResource(R.string.activities_source),
+            )
+            About(
+                R.string.about_licenses_title,
+                stringResource(R.string.about_licenses_intro),
+                stringResource(R.string.about_licenses_parts),
+                stringResource(R.string.about_licenses_where),
             )
         }
     }

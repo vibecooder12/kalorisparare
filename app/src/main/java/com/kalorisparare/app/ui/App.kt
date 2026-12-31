@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fitInside
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
@@ -32,6 +34,8 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
@@ -119,7 +123,16 @@ fun App(container: AppContainer) {
                     selected = state.tab == tab.key,
                     onClick = { navigator.open(tab.key) },
                     icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                    label = { Text(stringResource(tab.label)) },
+                    // On one line at every text size: a label that does not fit gets smaller letters, not a
+                    // second line with the last letter of the word on it.
+                    label = {
+                        val size = LocalTextStyle.current.fontSize.takeIf { it.isSpecified } ?: 12.sp
+                        Text(
+                            stringResource(tab.label),
+                            maxLines = 1,
+                            autoSize = TextAutoSize.StepBased(minFontSize = size * 0.5f, maxFontSize = size),
+                        )
+                    },
                     navigationSuiteType = type,
                 )
             }
