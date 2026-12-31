@@ -3,8 +3,10 @@ package com.kalorisparare.app.ui.weight
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +20,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
@@ -78,15 +81,14 @@ fun WeightChart(entries: List<WeightEntry>, start: LocalDate, end: LocalDate, lo
     val axisLabels = remember(axis, locale, textStyle, measurer) {
         axis.map { it to measurer.measure(if (whole) it.toInt().toString() else it.oneDecimal(locale), textStyle) }
     }
-    val firstDay = remember(start, locale, textStyle, measurer) { measurer.measure(mediumDate(start, locale), textStyle) }
-    val lastDay = remember(end, locale, textStyle, measurer) { measurer.measure(mediumDate(end, locale), textStyle) }
     val density = LocalDensity.current
     val gap = with(density) { 8.dp.toPx() }
     val dot = with(density) { 4.dp.toPx() }
     val axisWidth = axisLabels.maxOf { it.second.size.width } + gap
     val plotTop = maxOf(gap, axisLabels.last().second.size.height / 2f)
-    val labelRow = gap + maxOf(firstDay.size.height, lastDay.size.height)
-    val chartHeight = 180.dp + with(density) { (plotTop + labelRow).toDp() }
+    val plotBottom = axisLabels.first().second.size.height / 2f
+    val chartHeight = 180.dp + with(density) { (plotTop + plotBottom).toDp() }
+    val oneDay = start == end
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -97,11 +99,11 @@ fun WeightChart(entries: List<WeightEntry>, start: LocalDate, end: LocalDate, lo
         Canvas(Modifier.fillMaxWidth().height(chartHeight).semantics { contentDescription = description }) {
             val left = axisWidth + dot
             val right = size.width - dot - 1.dp.toPx()
-            val bottom = size.height - labelRow
+            val bottom = size.height - plotBottom
             val days = ChronoUnit.DAYS.between(start, end)
             // A single day has no width: its weight goes in the middle.
             fun x(date: LocalDate) =
-                if (days == 0L) (left + right) / 2 else left + (right - left) * ChronoUnit.DAYS.between(start, date) / days
+                if (oneDay) (left + right) / 2 else left + (right - left) * ChronoUnit.DAYS.between(start, date) / days
             fun y(kg: Double) = bottom - (bottom - plotTop) * ((kg - axis.first()) / (axis.last() - axis.first())).toFloat()
 
             for ((kg, text) in axisLabels) {
@@ -124,14 +126,14 @@ fun WeightChart(entries: List<WeightEntry>, start: LocalDate, end: LocalDate, lo
                     drawCircle(lineColor, dot, point)
                 }
             }
-
-            val labelTop = bottom + gap
-            if (days == 0L || axisWidth + firstDay.size.width + gap > size.width - lastDay.size.width) {
-                drawText(lastDay, topLeft = Offset(size.width - lastDay.size.width, labelTop))
-            } else {
-                drawText(firstDay, topLeft = Offset(axisWidth, labelTop))
-                drawText(lastDay, topLeft = Offset(size.width - lastDay.size.width, labelTop))
-            }
+        }
+        // The first and the last day of the scale. With large text they take a line each.
+        FlowRow(
+            Modifier.fillMaxWidth().padding(start = with(density) { axisWidth.toDp() }).clearAndSetSemantics {},
+            horizontalArrangement = if (oneDay) Arrangement.Center else Arrangement.SpaceBetween,
+        ) {
+            if (!oneDay) Text(mediumDate(start, locale), style = textStyle)
+            Text(mediumDate(end, locale), style = textStyle)
         }
     }
 }
