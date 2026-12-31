@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -22,7 +23,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -111,7 +117,18 @@ fun ExercisePickerScreen(
         if (!state.loaded) return@Column
         val found = remember(query, names) { searchActivities(query) { names.getValue(it) } }
         val recent = state.recent
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+
+        // What the search finds is at the top of the list, so a new search shows the list from its top, wherever
+        // the user had scrolled to. Coming back to the same search leaves the list where it was.
+        val list = rememberLazyListState()
+        var shownFor by rememberSaveable { mutableStateOf(query) }
+        LaunchedEffect(query) {
+            if (shownFor != query) {
+                shownFor = query
+                list.scrollToItem(0)
+            }
+        }
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), state = list) {
             if (query.isBlank()) {
                 item { WeightNote(state.weightKg, locale, onLogWeight) }
                 if (recent.isNotEmpty()) {
@@ -149,6 +166,7 @@ fun ExercisePickerScreen(
                 ) {
                     Small(stringResource(R.string.activities_counted))
                     Small(stringResource(R.string.activities_estimate))
+                    Small(stringResource(R.string.activities_source))
                 }
             }
         }
