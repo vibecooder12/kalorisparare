@@ -62,6 +62,15 @@ for _ in $(seq 180); do
 done
 [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] || give_up "the emulator did not start within 3 minutes"
 for _ in $(seq 60); do adb shell pm path android >/dev/null 2>&1 && break; sleep 1; done
+# The emulator switches on its device overlay a few seconds after boot. That restarts every open activity, and a
+# screen test that has just put its content on the screen loses it. So wait until the overlay is on.
+overlays() { adb shell cmd overlay list --user current 2>/dev/null | tr -d '\r' || true; }
+if grep -q 'com\.android\.internal\.emulation\.' <<<"$(overlays)"; then
+    for _ in $(seq 60); do
+        grep -q '^\[x\] com\.android\.internal\.emulation\.' <<<"$(overlays)" && break
+        sleep 0.5
+    done
+fi
 # Animations make scripted taps and screenshots land at the wrong moment.
 for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
     adb shell settings put global "$scale" 0
