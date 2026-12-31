@@ -60,8 +60,9 @@ class WeightViewModelTest {
         // The last weight up to that day is what the user weighed then.
         assertEquals(-1.1, changeOverDays(entries(90L to 85.0, 35L to 83.0, 10L to 82.4, 0L to 81.9), today)!!, 0.0)
         assertEquals(-1.1, changeOverDays(entries(30L to 83.0, 0L to 81.9), today)!!, 0.0)
-        // Who started later is counted from their first weight.
-        assertEquals(-0.5, changeOverDays(entries(12L to 82.4, 0L to 81.9), today)!!, 0.0)
+        // Who started later has the change since the start, and it is not said twice.
+        assertNull(changeOverDays(entries(12L to 82.4, 0L to 81.9), today))
+        assertNull(changeOverDays(entries(29L to 83.0, 12L to 82.4, 0L to 81.9), today))
         // Nothing to say with one weight, or when the latest one is older than the 30 days.
         assertNull(changeOverDays(entries(0L to 81.9), today))
         assertNull(changeOverDays(entries(60L to 85.0, 30L to 83.0), today))
@@ -146,7 +147,7 @@ class WeightViewModelTest {
         assertFalse(viewModel.state.value.canSave)
         // The buttons then start from a weight in the middle.
         viewModel.step(up = true)
-        assertEquals("70,1", viewModel.state.value.draft!!.kg)
+        assertEquals("70,0", viewModel.state.value.draft!!.kg)
     }
 
     @Test fun `the buttons move the weight by a tenth and stay within the limits`() {
@@ -262,6 +263,45 @@ class WeightViewModelTest {
         assertEquals(GoalCalculator.suggest(form.copy(weightKg = 78.0), today)!!.kcal, suggestion.kcal)
         assertEquals(listOf(goal), repository.goalChanges.first().map { it.kcal })
         assertEquals(suggestion, tab().loaded().suggestion)
+    }
+
+    @Test fun `a weight that does not move the suggestion says nothing about it`() = runBlocking {
+        val form = GoalSettings(
+            mode = GoalMode.SUGGESTED, sex = Sex.MALE, birthYear = 1990, heightCm = 180.0, weightKg = 82.5,
+            activity = ActivityLevel.LIGHT, weeklyChangeKg = -0.5,
+        )
+        repository.saveGoal(form, GoalCalculator.suggest(form, today)!!.kcal, today.minusDays(10))
+        fun saved(key: LogWeight, kg: String): LogWeightResult? {
+            val viewModel = sheet(key)
+            viewModel.setKg(kg)
+            viewModel.save()
+            return viewModel.state.value.result
+        }
+
+        // Nothing is pending, and the same weight again leaves it so.
+        assertEquals(LogWeightResult.Saved(null), saved(LogWeight(), "82,5"))
+        // A new weight moves the suggestion, and that is told once.
+        val moved = (saved(LogWeight(), "78,0") as LogWeightResult.Saved).suggestion!!
+        assertEquals(moved, repository.suggestionToConfirm.first())
+        // From here on a suggestion waits. The same weight saved again is no news,
+        assertEquals(LogWeightResult.Saved(null), saved(LogWeight(), "78,0"))
+        // nor is a weight for an earlier day, which is not the user's weight now.
+        assertEquals(LogWeightResult.Saved(null), saved(LogWeight(today.minusDays(5)), "80,0"))
+        assertEquals(moved, repository.suggestionToConfirm.first())
+        // Back at the weight of the goal, nothing is suggested any more, and nothing is said.
+        assertEquals(LogWeightResult.Saved(null), saved(LogWeight(), "82,5"))
+        assertNull(repository.suggestionToConfirm.first())
+    }
+
+    @Test fun `with nothing to step from, the first press gives 70 kg`() {
+        val up = sheet()
+        up.step(up = true)
+        assertEquals("70,0", up.state.value.draft!!.kg)
+        up.step(up = true)
+        assertEquals("70,1", up.state.value.draft!!.kg)
+        val down = sheet()
+        down.step(up = false)
+        assertEquals("70,0", down.state.value.draft!!.kg)
     }
 
     @Test fun `the axis has round figures around the weights and does not start at zero`() {

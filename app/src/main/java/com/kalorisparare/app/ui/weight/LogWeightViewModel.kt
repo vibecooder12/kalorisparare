@@ -46,7 +46,10 @@ data class WeightDraft(val kg: String, val day: Long)
 
 /** How the sheet ended. */
 sealed interface LogWeightResult {
-    /** @property suggestion the goal that the app suggests after this weight, when it is another than the goal. */
+    /**
+     * @property suggestion the goal that the app suggests now, when this weight moved it and it is another than
+     *   the goal in force. Null when the weight changed nothing about what is suggested.
+     */
     data class Saved(val suggestion: SuggestedGoal?) : LogWeightResult
     data class Deleted(val entry: WeightEntry) : LogWeightResult
 }
@@ -125,13 +128,16 @@ class LogWeightViewModel(
     /** A day in the future becomes today: nobody has weighed themselves tomorrow. */
     fun setDate(date: LocalDate) = edit { it.copy(day = minOf(date, today).toEpochDay()) }
 
-    /** One step of 0,1 kg up or down, from what the field says or, if that is nothing usable, the latest weight. */
+    /**
+     * One step of 0,1 kg up or down, from what the field says or, if that is nothing usable, the latest weight.
+     * With neither, the first press gives a weight to step from.
+     */
     fun step(up: Boolean) = edit { draft ->
         val range = GoalCalculator.weightRange
         val from = weightOrNull(draft.kg)
             ?: draft.kg.toDecimalOrNull()?.coerceIn(range)
             ?: weights.lastOrNull()?.kg
-            ?: FIRST_WEIGHT
+            ?: return@edit draft.copy(kg = weightText(FIRST_WEIGHT, separator))
         val tenths = (from * 10).roundToInt() + if (up) 1 else -1
         draft.copy(kg = weightText((tenths / 10.0).coerceIn(range), separator))
     }
@@ -140,8 +146,12 @@ class LogWeightViewModel(
         val state = _state.value
         val kg = state.kgValue ?: return
         finish {
+            // Only a suggestion that this weight moved is news: one that waited already, or that stays where it
+            // was because the weight is the same or not the latest, is not.
+            val before = repository.suggestionToConfirm.first()
             repository.saveWeight(state.date, kg)
-            LogWeightResult.Saved(repository.suggestionToConfirm.first())
+            val after = repository.suggestionToConfirm.first()
+            LogWeightResult.Saved(after.takeIf { it?.kcal != before?.kcal })
         }
     }
 

@@ -40,8 +40,8 @@ fun changeSinceStart(entries: List<WeightEntry>): Double? =
 
 /**
  * The change over the last [days] days: from what the user weighed [days] days before [today], which is the last
- * weight up to that day, or the first weight of all if they started later. Null when no weight was logged in
- * those days, or when there is only the one to compare with itself.
+ * weight up to that day. Null when no weight was logged in those days, and for a user who started within them:
+ * that is the change since the start, which the tab shows already.
  *
  * @param entries oldest first.
  */
@@ -49,8 +49,8 @@ fun changeOverDays(entries: List<WeightEntry>, today: LocalDate, days: Long = 30
     val latest = entries.lastOrNull() ?: return null
     val from = today.minusDays(days)
     if (latest.date <= from) return null
-    val before = entries.lastOrNull { it.date <= from } ?: entries.first()
-    return if (before == latest) null else weightChange(before, latest)
+    val before = entries.lastOrNull { it.date <= from } ?: return null
+    return weightChange(before, latest)
 }
 
 /**
