@@ -143,17 +143,30 @@ def fill(label, value, erase=0, index=0):
         sh("input", "keyevent", "123")  # to the end of what is there
         type_text(value)
         return
-    # Everything in the field is selected and typed over, wherever the tap put the cursor. Deleting a number of
-    # characters back from the end turned 180 into 1800 on a busy computer, when the key that moves to the end
-    # came late. The result is read back for the same reason.
-    for _ in range(3):
-        sh("input", "keycombination", "113", "29")  # Ctrl+A
-        sh("input", "keyevent", "67")
-        type_text(value)
-        if value in texts():
+    # What the field holds is read, deleted from its end and typed again, until the field shows the value. Counting
+    # on the keys alone went wrong on a busy computer: the key that moves to the end came late and 180 became 1800,
+    # and selecting everything with Ctrl+A sometimes selected nothing.
+    seen = []
+    for _ in range(4):
+        held = focused_text()
+        seen.append(held)
+        if held == value:
             return
-    sys.exit(f"ui.py: the field {label!r} does not show {value!r} after typing; on screen: {texts()}")
+        if held:
+            sh("input", "keyevent", "123")  # to the end
+            sh("input", "keyevent", *["67"] * len(held))
+        type_text(value)
+    if focused_text() == value:
+        return
+    sys.exit(f"ui.py: the field {label!r} does not show {value!r} after typing, it held {seen}; on screen: {texts()}")
 
+
+def focused_text():
+    """What the text field with the cursor holds. Empty if no field has it."""
+    for node in nodes():
+        if node.get("focused") == "true" and "EditText" in (node.get("class") or ""):
+            return node.get("text") or ""
+    return ""
 
 def back():
     sh("input", "keyevent", "4")

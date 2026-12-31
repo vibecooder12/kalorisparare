@@ -57,7 +57,7 @@
         <item quantity="other">%1$d days</item>
     </plurals>
     <string name="history_empty">Nothing logged in this period yet.</string>
-    <!-- The number of days in the period, the second number, decides the form. -->
+    <!-- The number of logged days, the first number, decides the form. -->
     <plurals name="average_eaten">
         <item quantity="one">eaten per day on average (%1$d of %2$d days logged)</item>
         <item quantity="other">eaten per day on average (%1$d of %2$d days logged)</item>
@@ -93,7 +93,6 @@
     <string name="suggested_goal">Suggested goal</string>
     <string name="kcal_per_day">%1$s kcal per day</string>
     <string name="maintenance">Keeping your weight takes about %1$s kcal.</string>
-    <string name="raised_to_minimum">This pace would need fewer calories than the app suggests, so the goal was raised to the lowest recommended level.</string>
     <string name="estimate_note">This is an estimate, not medical advice.</string>
     <string name="exercise_adds">Add burned calories to the budget</string>
     <string name="exercise_adds_help">A 300 kcal workout lets you eat 300 kcal more that day.</string>

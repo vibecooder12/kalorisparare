@@ -57,7 +57,7 @@
         <item quantity="other">%1$d dagar</item>
     </plurals>
     <string name="history_empty">Inget loggat under perioden än.</string>
-    <!-- Antalet dagar i perioden, den andra siffran, avgör formen. -->
+    <!-- Antalet loggade dagar, den första siffran, avgör formen. -->
     <plurals name="average_eaten">
         <item quantity="one">ätit per dag i snitt (%1$d av %2$d dagar loggad)</item>
         <item quantity="other">ätit per dag i snitt (%1$d av %2$d dagar loggade)</item>
@@ -93,7 +93,6 @@
     <string name="suggested_goal">Föreslaget mål</string>
     <string name="kcal_per_day">%1$s kcal per dag</string>
     <string name="maintenance">För att behålla vikten behövs ungefär %1$s kcal.</string>
-    <string name="raised_to_minimum">Den här takten skulle kräva färre kalorier än appen föreslår, så målet höjdes till lägsta rekommenderade nivå.</string>
     <string name="estimate_note">Detta är en uppskattning, inte medicinsk rådgivning.</string>
     <string name="exercise_adds">Lägg till förbränningen i utrymmet</string>
     <string name="exercise_adds_help">Ett pass på 300 kcal ger utrymme för 300 kcal mer samma dag.</string>
