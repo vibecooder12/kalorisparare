@@ -52,7 +52,7 @@ class TestDiary private constructor(private val phone: Phone) {
 
     val repository = Repository(
         dao,
-        SettingsStore(settingsFile),
+        SettingsStore(settingsFile, settingsFile::toStorage),
         SwedishFoods { SWEDISH_FOODS.byteInputStream() },
         OpenFoodFacts(openFoodFacts::get),
         today,
@@ -60,6 +60,15 @@ class TestDiary private constructor(private val phone: Phone) {
 
     /** The app after it was closed and opened again: a new [repository] on everything that was stored. */
     fun restarted() = TestDiary(phone)
+
+    /**
+     * The app after the phone lost its power and was started again. The diary has everything it was given, as the
+     * database writes each change down at once. The settings file is the one that was written down last.
+     */
+    fun afterPowerCut(): TestDiary {
+        settingsFile.powerCut()
+        return restarted()
+    }
 }
 
 /** The Swedish food list of the tests, in the format of livsmedel.tsv: number, Swedish name, English name, kcal. */
@@ -219,6 +228,20 @@ class InMemoryPreferences : DataStore<Preferences> {
 
     /** What is stored. */
     val now: Preferences get() = stored.value
+
+    /** What a sudden shutdown leaves of it: the file as it was when [toStorage] was called last. */
+    var onStorage: Preferences = emptyPreferences()
+        private set
+
+    /** Has the phone write the file down as it is now. */
+    fun toStorage() {
+        onStorage = stored.value
+    }
+
+    /** The phone loses its power: every write since the last [toStorage] is gone. */
+    fun powerCut() {
+        stored.value = onStorage
+    }
 
     override val data: Flow<Preferences> = stored
 

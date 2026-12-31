@@ -225,6 +225,32 @@ class RepositoryTest {
         assertNull(storage().pendingGoal())
     }
 
+    @Test fun `the form is written down before the diary gets its goal`() = runBlocking {
+        repository.saveGoal(form, 1890, day)
+        // The phone goes off when the settings file has the new form and the diary has not got its goal yet.
+        val changed = form.copy(heightCm = 190.0, weightKg = 80.0)
+        diary.dao.failure = IOException("the phone goes off here")
+        assertThrows(IOException::class.java) { runBlocking { repository.saveGoal(changed, 1950, day.plusDays(1)) } }
+        diary.dao.failure = null
+
+        // So the save is finished afterwards. A diary that is ahead of the settings file would be the other way
+        // round: a goal for good, from a form that a sudden shutdown took back.
+        val after = diary.afterPowerCut().repository
+        assertEquals(changed, after.settings.first())
+        assertEquals(listOf(GoalChange(day, 1890), GoalChange(day.plusDays(1), 1950)), after.goalChanges.first())
+        assertEquals(listOf(WeightEntry(day, 82.5), WeightEntry(day.plusDays(1), 80.0)), after.weights.first())
+    }
+
+    @Test fun `a sudden shutdown does not repeat a goal save over what came after it`() = runBlocking {
+        repository.saveGoal(form.copy(weightKg = 80.0), 1860, day)
+        repository.saveWeight(day, 79.5)
+
+        val after = diary.afterPowerCut().repository
+        assertEquals(listOf(WeightEntry(day, 79.5)), after.weights.first())
+        assertEquals(listOf(GoalChange(day, 1860)), after.goalChanges.first())
+        assertEquals(form.copy(weightKg = 79.5), after.settings.first())
+    }
+
     @Test fun `a goal save that fails before anything is stored leaves everything as it was`() = runBlocking {
         repository.saveGoal(form, 1890, day)
         diary.settingsFile.failure = IOException("no space left")

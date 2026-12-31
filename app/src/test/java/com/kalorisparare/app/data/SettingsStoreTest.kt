@@ -18,7 +18,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -30,7 +32,7 @@ class SettingsStoreTest {
     @get:Rule val folder = TemporaryFolder()
 
     private val file = InMemoryPreferences()
-    private val store = SettingsStore(file)
+    private val store = SettingsStore(file, file::toStorage)
     private val day = LocalDate.of(2026, 6, 15)
     private val form = GoalSettings(
         mode = GoalMode.MANUAL,
@@ -47,7 +49,8 @@ class SettingsStoreTest {
     private fun <T> onDisk(file: File, block: suspend (SettingsStore) -> T): T {
         val scope = CoroutineScope(Dispatchers.IO + Job())
         try {
-            return runBlocking { block(SettingsStore(PreferenceDataStoreFactory.create(scope = scope) { file })) }
+            val dataStore = PreferenceDataStoreFactory.create(scope = scope) { file }
+            return runBlocking { block(SettingsStore(dataStore) { syncFolderOf(file) }) }
         } finally {
             runBlocking { scope.coroutineContext.job.cancelAndJoin() }
         }
@@ -112,6 +115,24 @@ class SettingsStoreTest {
         // With nothing left to forget the file is not written at all.
         file.failure = IOException("no space left")
         store.forgetLegacyWeight()
+    }
+
+    @Test fun `every change is written down before it is done`() = runBlocking {
+        store.save(form, PendingGoal(day, 2100, 61.5))
+        assertEquals(file.now, file.onStorage)
+
+        store.clearPendingGoal()
+        assertEquals(file.now, file.onStorage)
+
+        file.edit { it[doublePreferencesKey("weight_kg")] = 82.5 }
+        store.forgetLegacyWeight()
+        assertEquals(file.now, file.onStorage)
+        assertNull(store.legacyWeightKg())
+    }
+
+    @Test fun `the folder of a file can be written down`() {
+        assertTrue(syncFolderOf(File(folder.root, "goal_settings.preferences_pb")))
+        assertFalse(syncFolderOf(File(folder.root, "no such folder/goal_settings.preferences_pb")))
     }
 
     @Test fun `what is stored is still there when the file is opened again`() {

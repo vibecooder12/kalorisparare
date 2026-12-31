@@ -14,6 +14,7 @@ import com.kalorisparare.app.data.AppDatabase
 import com.kalorisparare.app.data.SettingsStore
 import com.kalorisparare.app.data.WeightEntry
 import com.kalorisparare.app.data.WeightsMigration
+import com.kalorisparare.app.data.syncFolderOf
 import com.kalorisparare.app.domain.FoodUnit
 import com.kalorisparare.app.domain.Sex
 import kotlinx.coroutines.CoroutineScope
@@ -58,7 +59,8 @@ class MigrationTest {
     private val settingsScope = CoroutineScope(Dispatchers.IO + Job())
     private val settings = PreferenceDataStoreFactory.create(scope = settingsScope) { settingsFile }
 
-    private fun openAsTheAppDoes() = diaryDatabase(context, SettingsStore(settings), file) { today }
+    private fun openAsTheAppDoes() =
+        diaryDatabase(context, SettingsStore(settings) { syncFolderOf(settingsFile) }, file) { today }
 
     @Before fun startEmpty() {
         settingsFile.delete()
@@ -227,5 +229,11 @@ class MigrationTest {
         assertEquals(3, stored { it.version })
         assertEquals(listOf(weightRow(day, 82.5)), after.getValue("weight_entry"))
         assertEquals(before.getValue("food_entry"), after.getValue("food_entry"))
+    }
+
+    @Test fun thisPhoneWritesAFolderDownWhenItIsAsked() = runBlocking {
+        // SettingsStore relies on it, for a settings file that a sudden shutdown right after a save does not take back.
+        settings.edit { it[doublePreferencesKey("weight_kg")] = 82.5 }
+        assertTrue(syncFolderOf(settingsFile))
     }
 }

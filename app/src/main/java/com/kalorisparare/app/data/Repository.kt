@@ -32,7 +32,8 @@ class Repository(
     private val openFoodFacts: OpenFoodFacts,
     private val today: () -> LocalDate = LocalDate::now,
 ) {
-    // Saving a goal takes several writes, see saveGoal. Held meanwhile, and by who must not read in between them.
+    // A goal is saved in several writes, see saveGoal. Held while that goes on, and while something is read that
+    // must not come from the middle of it.
     private val goalSave = Mutex()
 
     /** The goal form as it was saved. Its weight is the user's current one: the latest logged, null before that. */
