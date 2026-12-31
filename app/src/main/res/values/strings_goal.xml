@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The suggested goal when the chosen pace would take it below the lowest goal the app suggests. One of the
+         first two is followed by one of the others. \u00A0 keeps a number on the same line as its unit. -->
+    <string name="goal_minimum_female">The app never suggests less than %1$s\u00A0kcal per day for women.</string>
+    <string name="goal_minimum_male">The app never suggests less than %1$s\u00A0kcal per day for men.</string>
+    <string name="goal_minimum_loss">That way you lose about %1$s\u00A0kg per week instead of %2$s\u00A0kg.</string>
+    <string name="goal_minimum_loss_same">You still lose about %1$s\u00A0kg per week.</string>
+    <string name="goal_minimum_no_change">That is about what you burn, so your weight is expected to stay the same.</string>
+    <string name="goal_minimum_gain">That is more than you are estimated to burn, so your weight is expected to go up by about %1$s\u00A0kg per week.</string>
+</resources>

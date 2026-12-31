@@ -137,12 +137,22 @@ def type_text(value):
 
 
 def fill(label, value, erase=0, index=0):
-    """Taps the field with this label (or current content) and types. `erase` is how many characters to delete first."""
+    """Taps the field with this label (or current content) and types. With `erase`, what the field holds goes first."""
     tap(label, index)
-    sh("input", "keyevent", "123")  # to the end of what is there
-    for _ in range(erase):
+    if not erase:
+        sh("input", "keyevent", "123")  # to the end of what is there
+        type_text(value)
+        return
+    # Everything in the field is selected and typed over, wherever the tap put the cursor. Deleting a number of
+    # characters back from the end turned 180 into 1800 on a busy computer, when the key that moves to the end
+    # came late. The result is read back for the same reason.
+    for _ in range(3):
+        sh("input", "keycombination", "113", "29")  # Ctrl+A
         sh("input", "keyevent", "67")
-    type_text(value)
+        type_text(value)
+        if value in texts():
+            return
+    sys.exit(f"ui.py: the field {label!r} does not show {value!r} after typing; on screen: {texts()}")
 
 
 def back():

@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
 }
 
@@ -45,11 +46,17 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
+    implementation(libs.compose.material3.adaptive.navigation.suite)
     implementation(libs.compose.material.icons)
     implementation(libs.core.ktx)
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.lifecycle.viewmodel.navigation3)
+    implementation(libs.navigation3.runtime)
+    implementation(libs.navigation3.ui)
+    // Navigation keys and form drafts are saved as text when Android puts the app away.
+    implementation(libs.serialization.json)
     implementation(libs.datastore.preferences)
     implementation(libs.coroutines.android)
     implementation(libs.room.runtime)
@@ -66,9 +73,16 @@ dependencies {
     }
 
     testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
     // Android's own JSON classes are only stubs in local unit tests.
     testImplementation(libs.json)
+    androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.espresso)
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.coroutines.test)
     androidTestImplementation(libs.room.testing)
+    // The empty activity that screen tests draw in. It is only part of debug builds.
+    debugImplementation(libs.compose.ui.test.manifest)
 }
