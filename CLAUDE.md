@@ -42,7 +42,7 @@ Keep scripts and screenshots outside the project, in a folder that survives a re
 - **Every text exists in both** `res/values/` (English) and `res/values-sv/`, in `strings.xml` or the feature's own file (`strings_goal.xml`, `strings_weight.xml` and so on). Numbers and dates are formatted with `appLocale()`.
 - **Privacy:** the diary stays on the phone. No accounts, analytics or ads. Only product searches and barcodes are sent, to Open Food Facts.
 - **A suggested goal is offered, never applied by itself.** When the weight changes, the goal form shows the new suggestion and the goal stays until the user accepts.
-- **What is open must survive Android putting the app away.** Screens are keys in `ui/nav/`, and a form keeps its draft in the saved state. The `@Serializable` classes under `ui/` keep their names in the release build (`app/proguard-rules.pro`).
+- **What is open must survive Android putting the app away.** Screens are keys, each in its feature's folder, and a form keeps its draft in the saved state. The `@Serializable` classes under `ui/` keep their names in the release build (`app/proguard-rules.pro`).
 - **Calorie suggestions** never go below 1,200 kcal for women or 1,500 kcal for men, and cover ages 18 to 100 only.
 
 ## With the crew

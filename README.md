@@ -94,7 +94,7 @@ Kotlin and Jetpack Compose, in `app/src/main/java/com/kalorisparare/app`:
 - `domain/`: goal calculation, the activity list and number parsing, without Android dependencies
 - `data/`: Room database (diary, saved foods, goal changes, weights), DataStore (goal settings in `goal_settings`, theme in `app_settings`) and the two food sources
 - `ui/App.kt`: the frame around everything: four tabs (a side rail in landscape and on wide screens), the messages at the bottom, the theme
-- `ui/nav/`: the navigator, the keys of the screens, and forms as bottom sheets. What is open is saved, so the app comes back where it was after Android has put it away
+- `ui/nav/`: the navigator, and forms as bottom sheets. Each screen has a key in its feature's folder. What is open is saved, so the app comes back where it was after Android has put it away
 - `ui/common/`: headers, messages and other pieces that several screens share
 - `ui/day`, `food`, `search`, `scan`, `exercise`, `weight`, `history`, `goal`, `settings`: one folder per feature, each with a function that adds its screens to the frame
 
