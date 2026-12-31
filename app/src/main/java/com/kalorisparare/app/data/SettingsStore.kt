@@ -2,12 +2,15 @@ package com.kalorisparare.app.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.kalorisparare.app.domain.ActivityLevel
@@ -15,22 +18,46 @@ import com.kalorisparare.app.domain.GoalMode
 import com.kalorisparare.app.domain.GoalSettings
 import com.kalorisparare.app.domain.Sex
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore("goal_settings")
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "goal_settings",
+    // A file that can't be read is replaced by an empty one. The user then fills in the goal form again, instead of
+    // having an app that stops every time it starts. The diary and its goals are not in this file.
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
-class SettingsStore(private val context: Context) {
+/**
+ * A goal that the settings file has and the diary perhaps not yet, see [Repository.saveGoal].
+ *
+ * @property weightKg the weight on the goal form, which is logged for [from] together with the goal.
+ */
+data class PendingGoal(val from: LocalDate, val kcal: Int, val weightKg: Double?)
+
+/** What the user filled in on the goal form, kept in the settings file goal_settings. */
+class SettingsStore(private val data: DataStore<Preferences>) {
+    constructor(context: Context) : this(context.dataStore)
+
     private val mode = stringPreferencesKey("mode")
     private val manualKcal = intPreferencesKey("manual_kcal")
     private val sex = stringPreferencesKey("sex")
     private val birthYear = intPreferencesKey("birth_year")
     private val heightCm = doublePreferencesKey("height_cm")
-    private val weightKg = doublePreferencesKey("weight_kg")
     private val activity = stringPreferencesKey("activity")
     private val weeklyChange = doublePreferencesKey("weekly_change_kg")
     private val exerciseAdds = booleanPreferencesKey("exercise_adds_to_budget")
 
-    val settings: Flow<GoalSettings> = context.dataStore.data.map { p ->
+    private val pendingFrom = longPreferencesKey("pending_goal_from")
+    private val pendingKcal = intPreferencesKey("pending_goal_kcal")
+    private val pendingWeight = doublePreferencesKey("pending_goal_weight_kg")
+
+    // Where version 0.2.0 kept the user's weight. The diary has it now, see WeightsMigration.
+    private val legacyWeight = doublePreferencesKey("weight_kg")
+
+    /** Without the weight: that is the latest one in the diary, and [Repository.settings] fills it in. */
+    val settings: Flow<GoalSettings> = data.data.map { p ->
         val defaults = GoalSettings()
         GoalSettings(
             mode = enumOrNull<GoalMode>(p[mode]) ?: defaults.mode,
@@ -38,25 +65,53 @@ class SettingsStore(private val context: Context) {
             sex = enumOrNull<Sex>(p[sex]),
             birthYear = p[birthYear],
             heightCm = p[heightCm],
-            weightKg = p[weightKg],
             activity = enumOrNull<ActivityLevel>(p[activity]) ?: defaults.activity,
             weeklyChangeKg = p[weeklyChange] ?: defaults.weeklyChangeKg,
             exerciseAddsToBudget = p[exerciseAdds] ?: defaults.exerciseAddsToBudget,
         )
     }
 
-    suspend fun save(s: GoalSettings) {
-        context.dataStore.edit { p ->
+    /** Stores the form and, in the same write, the [goal] that it gives and that the diary is to get next. */
+    suspend fun save(s: GoalSettings, goal: PendingGoal) {
+        data.edit { p ->
             p[mode] = s.mode.name
             p.setOrRemove(manualKcal, s.manualKcal)
             p.setOrRemove(sex, s.sex?.name)
             p.setOrRemove(birthYear, s.birthYear)
             p.setOrRemove(heightCm, s.heightCm)
-            p.setOrRemove(weightKg, s.weightKg)
             p[activity] = s.activity.name
             p[weeklyChange] = s.weeklyChangeKg
             p[exerciseAdds] = s.exerciseAddsToBudget
+            p[pendingFrom] = goal.from.toEpochDay()
+            p[pendingKcal] = goal.kcal
+            p.setOrRemove(pendingWeight, goal.weightKg)
         }
+    }
+
+    /** The goal of the latest [save], until [clearPendingGoal] tells that the diary has it. */
+    suspend fun pendingGoal(): PendingGoal? {
+        val p = data.data.first()
+        return PendingGoal(
+            from = LocalDate.ofEpochDay(p[pendingFrom] ?: return null),
+            kcal = p[pendingKcal] ?: return null,
+            weightKg = p[pendingWeight],
+        )
+    }
+
+    suspend fun clearPendingGoal() {
+        data.edit { p ->
+            p.remove(pendingFrom)
+            p.remove(pendingKcal)
+            p.remove(pendingWeight)
+        }
+    }
+
+    /** The weight that version 0.2.0 kept here. Null if there is none, or when the diary has taken it over. */
+    suspend fun legacyWeightKg(): Double? = data.data.first()[legacyWeight]
+
+    /** For when the diary has the weight of version 0.2.0: from then on there is only the diary's. */
+    suspend fun forgetLegacyWeight() {
+        if (legacyWeight in data.data.first()) data.edit { it.remove(legacyWeight) }
     }
 
     private fun <T : Any> MutablePreferences.setOrRemove(key: Preferences.Key<T>, value: T?) {
