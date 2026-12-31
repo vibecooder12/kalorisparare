@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="goal_minimum_female">Appen föreslår aldrig mindre än %1$s\u00A0kcal per dag för kvinnor.</string>
+    <string name="goal_minimum_male">Appen föreslår aldrig mindre än %1$s\u00A0kcal per dag för män.</string>
+    <string name="goal_minimum_loss">Då går du ner ungefär %1$s\u00A0kg per vecka i stället för %2$s\u00A0kg.</string>
+    <string name="goal_minimum_loss_same">Då går du ändå ner ungefär %1$s\u00A0kg per vecka.</string>
+    <string name="goal_minimum_no_change">Det är ungefär vad du gör av med, så vikten väntas ligga kvar.</string>
+    <string name="goal_minimum_gain">Det är mer än du beräknas göra av med, så vikten väntas öka med ungefär %1$s\u00A0kg per vecka.</string>
+</resources>

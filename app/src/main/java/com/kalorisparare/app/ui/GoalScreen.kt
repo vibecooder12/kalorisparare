@@ -29,6 +29,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -48,8 +49,10 @@ import com.kalorisparare.app.domain.GoalSettings
 import com.kalorisparare.app.domain.Sex
 import com.kalorisparare.app.domain.SuggestedGoal
 import java.time.LocalDate
+import java.util.Locale
+import kotlin.math.abs
 
-private val weeklyChanges = listOf(-0.75, -0.5, -0.25, 0.0, 0.25, 0.5)
+private val weeklyChanges = listOf(-1.0, -0.75, -0.5, -0.25, 0.0, 0.25, 0.5)
 
 @get:StringRes
 private val ActivityLevel.label: Int
@@ -83,7 +86,7 @@ private fun GoalForm(stored: GoalSettings, onSave: (GoalSettings, Int) -> Unit) 
     var height by rememberSaveable { mutableStateOf(stored.heightCm?.short(locale) ?: "") }
     var weight by rememberSaveable { mutableStateOf(stored.weightKg?.short(locale) ?: "") }
     var activity by rememberSaveable { mutableStateOf(stored.activity) }
-    var weeklyChange by rememberSaveable { mutableStateOf(stored.weeklyChangeKg) }
+    var weeklyChange by rememberSaveable { mutableDoubleStateOf(stored.weeklyChangeKg) }
     var exerciseAdds by rememberSaveable { mutableStateOf(stored.exerciseAddsToBudget) }
 
     val birthYears = today.year - GoalCalculator.ageRange.last..today.year - GoalCalculator.ageRange.first
@@ -186,7 +189,7 @@ private fun GoalForm(stored: GoalSettings, onSave: (GoalSettings, Int) -> Unit) 
                     FilterChip(weeklyChange == change, { weeklyChange = change }, { Text(text) })
                 }
             }
-            SuggestionCard(suggestion)
+            SuggestionCard(suggestion, sex, weeklyChange)
         }
 
         Row(
@@ -221,7 +224,7 @@ private fun Label(@StringRes text: Int) {
 }
 
 @Composable
-private fun SuggestionCard(suggestion: SuggestedGoal?) {
+private fun SuggestionCard(suggestion: SuggestedGoal?, sex: Sex?, wantedChangeKg: Double) {
     val locale = appLocale()
     Card(
         Modifier.fillMaxWidth(),
@@ -241,8 +244,28 @@ private fun SuggestionCard(suggestion: SuggestedGoal?) {
                 style = MaterialTheme.typography.headlineMedium,
             )
             Text(stringResource(R.string.maintenance, suggestion.maintenanceKcal.grouped(locale)))
-            if (suggestion.raisedToMinimum) Text(stringResource(R.string.raised_to_minimum))
+            if (suggestion.raisedToMinimum) Text(minimumNote(suggestion, sex, wantedChangeKg, locale))
             Text(stringResource(R.string.estimate_note), style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+/** What the user gets when the pace they chose would take them below the lowest goal: that goal, and its pace. */
+@Composable
+private fun minimumNote(suggestion: SuggestedGoal, sex: Sex?, wantedChangeKg: Double, locale: Locale): String {
+    val minimum = stringResource(
+        if (sex == Sex.FEMALE) R.string.goal_minimum_female else R.string.goal_minimum_male,
+        suggestion.kcal.grouped(locale),
+    )
+    val pace = abs(suggestion.weeklyChangeKg).short(locale)
+    val wanted = abs(wantedChangeKg).short(locale)
+    val outcome = when {
+        // Only when keeping the weight takes less than the lowest goal.
+        suggestion.weeklyChangeKg > 0 -> stringResource(R.string.goal_minimum_gain, pace)
+        suggestion.weeklyChangeKg == 0.0 -> stringResource(R.string.goal_minimum_no_change)
+        // The goal was raised by so little that the pace still rounds to the chosen one.
+        pace == wanted -> stringResource(R.string.goal_minimum_loss_same, pace)
+        else -> stringResource(R.string.goal_minimum_loss, pace, wanted)
+    }
+    return "$minimum $outcome"
 }

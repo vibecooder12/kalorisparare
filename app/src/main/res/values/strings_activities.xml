@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The training activities: activity_ + the id in domain/Activities.kt. ActivitiesTest checks that every id has
+         a name here and in Swedish. The search looks in both languages, so a name may hold a word to be found by.
+         (activity_help, activity_sedentary and the like in strings.xml are something else: the everyday activity
+         in the goal form.) -->
+    <string name="activity_walk_slow">Walking, slow (about 4 km/h)</string>
+    <string name="activity_walk">Walking, moderate pace (about 5 km/h)</string>
+    <string name="activity_walk_brisk">Walking, brisk (about 6 km/h)</string>
+    <string name="activity_nordic_walk">Nordic walking, moderate pace (about 5 km/h)</string>
+    <string name="activity_nordic_walk_brisk">Nordic walking, brisk (about 6.5 km/h)</string>
+    <string name="activity_hike">Hiking</string>
+    <string name="activity_jog">Jogging</string>
+    <string name="activity_run_8">Running, 8 km/h (7:30 min/km)</string>
+    <string name="activity_run_10">Running, 10 km/h (6:00 min/km)</string>
+    <string name="activity_run_12">Running, 12 km/h (5:00 min/km)</string>
+    <string name="activity_run_14">Running, 14 km/h (4:17 min/km)</string>
+    <string name="activity_orienteering">Orienteering</string>
+    <string name="activity_bike_slow">Cycling, slow (under 16 km/h)</string>
+    <string name="activity_bike">Cycling, moderate pace (16–19 km/h)</string>
+    <string name="activity_bike_brisk">Cycling, brisk (19–22 km/h)</string>
+    <string name="activity_bike_fast">Cycling, fast (22–26 km/h)</string>
+    <string name="activity_ebike">E-bike</string>
+    <string name="activity_mtb">Mountain biking (MTB)</string>
+    <string name="activity_exercise_bike">Exercise bike</string>
+    <string name="activity_spinning">Spinning</string>
+    <string name="activity_strength">Strength training</string>
+    <string name="activity_strength_hard">Strength training, high intensity</string>
+    <string name="activity_circuit">Circuit training, high intensity (e.g. CrossFit)</string>
+    <string name="activity_aerobics_low">Aerobics, low impact</string>
+    <string name="activity_aerobics">Aerobics</string>
+    <string name="activity_crosstrainer">Cross-trainer (elliptical), moderate intensity</string>
+    <string name="activity_crosstrainer_hard">Cross-trainer (elliptical), high intensity</string>
+    <string name="activity_rowing_machine">Rowing machine, moderate intensity</string>
+    <string name="activity_yoga">Yoga</string>
+    <string name="activity_yoga_power">Power yoga</string>
+    <string name="activity_pilates">Pilates</string>
+    <string name="activity_swim_slow">Swimming, slow</string>
+    <string name="activity_swim">Swimming, moderate pace</string>
+    <string name="activity_swim_fast">Swimming, fast</string>
+    <string name="activity_water_aerobics">Water aerobics</string>
+    <string name="activity_floorball">Floorball</string>
+    <string name="activity_football">Football (soccer)</string>
+    <string name="activity_football_match">Football (soccer), match</string>
+    <string name="activity_handball">Handball</string>
+    <string name="activity_basketball">Basketball</string>
+    <string name="activity_ice_hockey">Ice hockey</string>
+    <string name="activity_padel">Padel</string>
+    <string name="activity_tennis_singles">Tennis, singles</string>
+    <string name="activity_tennis_doubles">Tennis, doubles</string>
+    <string name="activity_badminton">Badminton</string>
+    <string name="activity_table_tennis">Table tennis</string>
+    <string name="activity_xc_ski_slow">Cross-country skiing, slow (about 4 km/h)</string>
+    <string name="activity_xc_ski">Cross-country skiing, moderate pace (6–8 km/h)</string>
+    <string name="activity_xc_ski_fast">Cross-country skiing, fast (8–13 km/h)</string>
+    <string name="activity_downhill_ski">Downhill skiing or snowboarding (time on the slope only)</string>
+    <string name="activity_skate">Ice skating, slow (under 15 km/h)</string>
+    <string name="activity_skate_fast">Ice skating, fast (over 15 km/h)</string>
+    <string name="activity_golf">Golf, on foot</string>
+    <string name="activity_riding">Horse riding</string>
+    <string name="activity_dance_slow">Dancing, slow (e.g. waltz, foxtrot)</string>
+    <string name="activity_dance_fast">Dancing, fast (e.g. swing)</string>
+    <string name="activity_martial_arts">Martial arts, easy practice</string>
+    <string name="activity_gardening">Gardening</string>
+    <string name="activity_lawn_mowing">Mowing the lawn, walking behind the mower</string>
+    <string name="activity_snow_shovelling">Shovelling snow</string>
+
+    <!-- The headings they are listed under: activity_group_ + the name in TrainingGroup, in lower case. -->
+    <string name="activity_group_walking">Walking and hiking</string>
+    <string name="activity_group_running">Running</string>
+    <string name="activity_group_cycling">Cycling</string>
+    <string name="activity_group_gym">Gym and classes</string>
+    <string name="activity_group_water">In the water</string>
+    <string name="activity_group_team_and_racket">Team and racket sports</string>
+    <string name="activity_group_snow_and_ice">Skiing and skating</string>
+    <string name="activity_group_other">More activities</string>
+    <string name="activity_group_home">Home and garden</string>
+
+    <!-- What the list and the form say about the figures. %1$s in the first two is calories per minute, with one
+         decimal; a weight is in kg. \u00A0 keeps a number on the same line as its unit. -->
+    <string name="activities_rate">%1$s\u00A0kcal/min</string>
+    <string name="activities_rate_at_weight">%1$s\u00A0kcal per minute on top of resting, at %2$s\u00A0kg</string>
+    <string name="activities_counted">Only what the workout adds on top of resting is counted, because what you burn at rest is already part of your daily goal.</string>
+    <string name="activities_weight_logged">The figures are counted for your latest weight, %1$s\u00A0kg.</string>
+    <string name="activities_weight_standard">You have not logged a weight, so the figures are counted for %1$s\u00A0kg.</string>
+    <string name="activities_estimate">The figures are estimates. What a workout really takes also depends on your fitness, your technique and the ground.</string>
+    <!-- For the place where the app names its sources. -->
+    <string name="activities_source">Intensity of the training activities: 2024 Adult Compendium of Physical Activities (pacompendium.com).</string>
+</resources>
