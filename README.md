@@ -5,8 +5,11 @@ Android app for logging food and exercise against a daily calorie goal. The diar
 - **Diary**: food per meal, exercise, and calories left for the day
 - **Food search**: 2,600 Swedish foods and dishes offline, and packaged products online
 - **Barcode scanner**: finds packaged products; unknown ones are remembered after you fill them in once
+- **Training activities**: 60 activities with calories per minute worked out from your weight; give the minutes and get the calories, or type your own number
+- **Weight**: a log with a chart; the suggested goal follows the latest weight, and is only changed when you accept it
 - **History**: 7 or 30 days compared with the goal
-- **Goal**: a suggestion (Mifflin-St Jeor) or your own number
+- **Goal**: a suggestion (Mifflin-St Jeor) for keeping the weight or changing it by up to 1 kg per week, or your own number
+- **Dark mode**: follows the phone, or light or dark by choice in the settings
 
 The interface is in Swedish and English and follows the phone's language.
 
@@ -16,10 +19,10 @@ Needs JDK 21 and the Android SDK. The scripts in `tools/` look for them in `~/.j
 
 ```sh
 tools/gradle.sh assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
-tools/gradle.sh testDebugUnitTest    # calculation and search tests
+tools/gradle.sh testDebugUnitTest    # calculations, search, storage and view models
 tools/gradle.sh lintDebug
 tools/gradle.sh assembleDebug assembleDebugAndroidTest assembleRelease
-tools/emulator.sh check              # the release build must start, and the database and barcode tests must pass
+tools/emulator.sh check              # the release build must start, and the database, barcode and screen tests must pass
 ```
 
 `tools/emulator.sh` starts an emulator of its own, the virtual device `kalori_ci`, as a clean phone on every run, and talks to nothing else. `tools/emulator.sh run CMD...` runs a script of yours against it, and `tools/ui.py` has helpers for such scripts: tapping, typing, screenshots.
@@ -37,7 +40,7 @@ adb -s SERIAL install -r app/build/outputs/apk/debug/app-debug.apk
 
 ## Release build
 
-`tools/gradle.sh assembleRelease` makes the build that is meant for use. R8 removes unused code and resources and optimizes the rest (`app/proguard-rules.pro` says why the app needs no rules of its own), and the application ID is the same as in the debug build.
+`tools/gradle.sh assembleRelease` makes the build that is meant for use. R8 removes unused code and resources and optimizes the rest (`app/proguard-rules.pro` holds the app's one rule and says why the rest needs none), and the application ID is the same as in the debug build.
 
 Without a key the result is unsigned, `app/build/outputs/apk/release/app-release-unsigned.apk`, and no phone installs it as it is. `tools/emulator.sh check` signs it with the debug key for its test.
 
@@ -88,8 +91,15 @@ Both licenses require the sources to be named; the search screen does this.
 
 Kotlin and Jetpack Compose, in `app/src/main/java/com/kalorisparare/app`:
 
-- `domain/`: goal calculation and number parsing, without Android dependencies
-- `data/`: Room database (diary, saved foods, goal changes), DataStore (goal settings) and the two food sources
-- `ui/`: screens and view models
+- `domain/`: goal calculation, the activity list and number parsing, without Android dependencies
+- `data/`: Room database (diary, saved foods, goal changes, weights), DataStore (goal settings in `goal_settings`, theme in `app_settings`) and the two food sources
+- `ui/App.kt`: the frame around everything: four tabs (a side rail in landscape and on wide screens), the messages at the bottom, the theme
+- `ui/nav/`: the navigator, the keys of the screens, and forms as bottom sheets. What is open is saved, so the app comes back where it was after Android has put it away
+- `ui/common/`: headers, messages and other pieces that several screens share
+- `ui/day`, `food`, `search`, `scan`, `exercise`, `weight`, `history`, `goal`, `settings`: one folder per feature, each with a function that adds its screens to the frame
 
-A goal applies from the day it is saved, so earlier days keep the goal they had. When the database changes, raise the version in `Database.kt` and add a migration; the exported schemas are in `app/schemas`.
+The texts are in `app/src/main/res/values` (English) and `values-sv` (Swedish), one file per feature beside the shared `strings.xml`.
+
+A goal applies from the day it is saved, so earlier days keep the goal they had. When the database changes, raise the version in `Database.kt` and add a migration with a test in `MigrationTest`; the exported schemas are in `app/schemas`. Version 3 moved the weight from the goal settings into the weight log, inside the migration (`WeightsMigration`).
+
+The activities' intensities come from the 2024 Adult Compendium of Physical Activities; Om appen names this and the open-source libraries.

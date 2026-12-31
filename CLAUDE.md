@@ -23,6 +23,10 @@ The toolchain is from late 2026 (`gradle/libs.versions.toml`), newer than you ma
 - **Scanner:** `EMULATOR_ARGS="-camera-back imagefile:$PWD/tools/barcode_7311071330525.jpg"` holds a barcode in front of the camera (Pågen LingonGrova, 266 kcal per 100 g). Grant the camera first: `pm grant com.kalorisparare.app android.permission.CAMERA`. Each scan asks Open Food Facts once, so do not loop it.
 - Install with `install()`, not with `adb install` while the app is open: Android 17 restarts an app that is updated on screen, which collides with a script that starts it too.
 
+A new screen goes in its feature's folder under `ui/`, with a function `xxxEntries(shell)` that `ui/App.kt` calls. Try every screen in dark mode, and at 200 % font size on a 360 dp wide phone (`wm size 720x1280`, `wm density 320`, `settings put system font_scale 2.0`).
+
+Keep scripts and screenshots outside the project, in a folder that survives a restart: the session's scratchpad under `/tmp` is emptied when the computer restarts.
+
 ## Devices
 
 - The emulator for automated tests is the AVD `kalori_ci` on port 5580 (`emulator-5580`). `tools/emulator.sh` starts it read-only, so it is a clean phone on every run.
@@ -31,12 +35,14 @@ The toolchain is from late 2026 (`gradle/libs.versions.toml`), newer than you ma
 
 ## Rules that come from earlier mistakes
 
-- **Stored data must survive updates and sudden shutdowns.** Every database change needs a Room migration, an exported schema in `app/schemas` and a test in `MigrationTest`. The database runs in `TRUNCATE` journal mode (`CalorieApp.kt`), because the default mode lost a goal that had just been saved when the phone was cut off. Keep the application ID, the database file `diary.db` and the settings file `goal_settings`.
+- **Stored data must survive updates and sudden shutdowns.** Every database change needs a Room migration, an exported schema in `app/schemas` and a test in `MigrationTest`. The database runs in `TRUNCATE` journal mode (`CalorieApp.kt`), because the default mode lost a goal that had just been saved when the phone was cut off. Keep the application ID, the database file `diary.db` and the settings files `goal_settings` and `app_settings`. The weight lives in the table `weight_entry`, not in the settings; the goal form and the activities read the latest logged weight.
 - **A goal applies from the day it is saved** (table `goal_change`). Earlier days keep the goal they had.
 - **Open Food Facts is only asked when the user presses search or scans**, never while typing. The service limits anonymous use, and its older search API refuses apps altogether. The `User-Agent` has no contact address on purpose: which address to give is the user's decision.
 - **The barcode reader needs `tryDownscale`** (`productBarcodeReader()`). Without it, real camera frames are not read. `BarcodeReaderTest` guards this.
-- **Every text exists in both** `res/values/strings.xml` (English) and `res/values-sv/strings.xml`. Numbers and dates are formatted with `appLocale()`.
+- **Every text exists in both** `res/values/` (English) and `res/values-sv/`, in `strings.xml` or the feature's own file (`strings_goal.xml`, `strings_weight.xml` and so on). Numbers and dates are formatted with `appLocale()`.
 - **Privacy:** the diary stays on the phone. No accounts, analytics or ads. Only product searches and barcodes are sent, to Open Food Facts.
+- **A suggested goal is offered, never applied by itself.** When the weight changes, the goal form shows the new suggestion and the goal stays until the user accepts.
+- **What is open must survive Android putting the app away.** Screens are keys in `ui/nav/`, and a form keeps its draft in the saved state. The `@Serializable` classes under `ui/` keep their names in the release build (`app/proguard-rules.pro`).
 - **Calorie suggestions** never go below 1,200 kcal for women or 1,500 kcal for men, and cover ages 18 to 100 only.
 
 ## With the crew
