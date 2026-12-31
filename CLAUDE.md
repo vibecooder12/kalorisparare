@@ -1,0 +1,49 @@
+# Kalorispårare
+
+Android app in Kotlin and Jetpack Compose for logging food and exercise against a daily calorie goal. One module, `:app`, package `com.kalorisparare.app`. The interface is in Swedish and English, and the app is made for Swedish users first (Swedish foods and products). `README.md` describes the features, the food data and the code layout.
+
+## Build and test
+
+Neither Java nor the Android SDK is on the PATH. The scripts in `tools/` set them:
+
+- `tools/gradle.sh assembleDebug testDebugUnitTest lintDebug`: Gradle for scripted runs, without background daemons.
+- `tools/emulator.sh check`: on a fresh headless emulator, the release build must start and the instrumented tests must pass. Build first.
+- `tools/emulator.sh run CMD...`: runs a script of your own against such an emulator.
+
+By hand: `JAVA_HOME=~/.jdks/temurin-21 ANDROID_HOME=~/Android/Sdk ./gradlew ...`.
+
+The toolchain is from late 2026 (`gradle/libs.versions.toml`), newer than you may remember. Before adding or upgrading a dependency, read its current versions from `maven-metadata.xml` on Google's Maven repository or Maven Central, and check its `.pom` or `aar-metadata.properties` for what it requires.
+
+## Trying the app as a user
+
+`tools/ui.py` drives the app on the emulator from a Python script: `start(locale="sv-SE", night=True)`, `tap("Spara")`, `fill("Mat", "Havregryn")`, `texts()`, `shot("name")`. Take screenshots and look at them: a screen can have all the right texts and still be broken. Only ASCII can be typed.
+
+- **Update from the previous version:** `seed()` in `tools/seed_0_2_0.py` installs version 0.2.0 and gives it a small diary through its own screens. `install(apk)` then updates it the way a phone does, and `dump()` in `tools/dump_diary.py` shows what is stored, before and after.
+- **Sudden shutdown:** `root()` before the save, `power_cut()` directly after the tap that saves, then `start()` and look. Tried on 0.2.0: with Room's default journal mode every entry saved that way is lost, with `TRUNCATE` none.
+- **Scanner:** `EMULATOR_ARGS="-camera-back imagefile:$PWD/tools/barcode_7311071330525.jpg"` holds a barcode in front of the camera (Pågen LingonGrova, 266 kcal per 100 g). Grant the camera first: `pm grant com.kalorisparare.app android.permission.CAMERA`. Each scan asks Open Food Facts once, so do not loop it.
+- Install with `install()`, not with `adb install` while the app is open: Android 17 restarts an app that is updated on screen, which collides with a script that starts it too.
+
+## Devices
+
+- The emulator for automated tests is the AVD `kalori_ci` on port 5580 (`emulator-5580`). `tools/emulator.sh` starts it read-only, so it is a clean phone on every run.
+- **Never touch any other device**, unless the user asks you to install or open the app there. The AVD `kalori_test` (usually `emulator-5554`) and any connected phone hold the user's own diary. So: no `adb` command without `-s emulator-5580` or `ANDROID_SERIAL`, and no Gradle task that acts on "connected" devices (`connected*AndroidTest`, `install*`, `uninstall*`). Those reach every device, and uninstalling wipes the diary.
+- Do not run `adb kill-server`. Other work on this computer uses the same server.
+
+## Rules that come from earlier mistakes
+
+- **Stored data must survive updates and sudden shutdowns.** Every database change needs a Room migration, an exported schema in `app/schemas` and a test in `MigrationTest`. The database runs in `TRUNCATE` journal mode (`CalorieApp.kt`), because the default mode lost a goal that had just been saved when the phone was cut off. Keep the application ID, the database file `diary.db` and the settings file `goal_settings`.
+- **A goal applies from the day it is saved** (table `goal_change`). Earlier days keep the goal they had.
+- **Open Food Facts is only asked when the user presses search or scans**, never while typing. The service limits anonymous use, and its older search API refuses apps altogether. The `User-Agent` has no contact address on purpose: which address to give is the user's decision.
+- **The barcode reader needs `tryDownscale`** (`productBarcodeReader()`). Without it, real camera frames are not read. `BarcodeReaderTest` guards this.
+- **Every text exists in both** `res/values/strings.xml` (English) and `res/values-sv/strings.xml`. Numbers and dates are formatted with `appLocale()`.
+- **Privacy:** the diary stays on the phone. No accounts, analytics or ads. Only product searches and barcodes are sent, to Open Food Facts.
+- **Calorie suggestions** never go below 1,200 kcal for women or 1,500 kcal for men, and cover ages 18 to 100 only.
+
+## With the crew
+
+Builds, test runs and emulator runs go through `crew heavy`, one at a time on the whole computer:
+
+    crew heavy -- tools/gradle.sh assembleDebug testDebugUnitTest
+    crew heavy --minutes 20 -- tools/emulator.sh run python3 my_walkthrough.py
+
+Use `tools/gradle.sh` there, never `./gradlew` directly: a Gradle daemon that a heavy job leaves behind is killed when that job's time is up, even if another agent's build is using it by then.
