@@ -160,13 +160,16 @@ private fun RowScope.DateTitle(date: LocalDate, today: LocalDate, onDate: (Local
                 }) { Text(stringResource(R.string.ok)) }
             },
             dismissButton = {
-                if (date != today) {
-                    TextButton(onClick = {
-                        onDate(today)
-                        picking = false
-                    }) { Text(stringResource(R.string.today)) }
+                // The slot puts what it is given on top of each other, so the two buttons get a row of their own.
+                Row {
+                    if (date != today) {
+                        TextButton(onClick = {
+                            onDate(today)
+                            picking = false
+                        }) { Text(stringResource(R.string.today)) }
+                    }
+                    TextButton(onClick = { picking = false }) { Text(stringResource(R.string.cancel)) }
                 }
-                TextButton(onClick = { picking = false }) { Text(stringResource(R.string.cancel)) }
             },
         ) { DatePicker(picker) }
     }
