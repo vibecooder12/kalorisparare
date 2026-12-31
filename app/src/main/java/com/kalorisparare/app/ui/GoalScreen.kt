@@ -21,6 +21,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -29,26 +30,26 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kalorisparare.app.R
+import com.kalorisparare.app.data.WeightEntry
 import com.kalorisparare.app.domain.ActivityLevel
 import com.kalorisparare.app.domain.GoalCalculator
 import com.kalorisparare.app.domain.GoalMode
-import com.kalorisparare.app.domain.GoalSettings
 import com.kalorisparare.app.domain.Sex
 import com.kalorisparare.app.domain.SuggestedGoal
-import java.time.LocalDate
+import com.kalorisparare.app.ui.common.MainHeader
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.math.abs
 
@@ -64,60 +65,41 @@ private val ActivityLevel.label: Int
     }
 
 @Composable
-fun GoalScreen(viewModel: GoalViewModel, onSaved: () -> Unit) {
-    val stored by viewModel.settings.collectAsStateWithLifecycle()
-    stored?.let { settings ->
-        GoalForm(settings, onSave = { new, kcal ->
-            viewModel.save(new, kcal)
-            onSaved()
-        })
+fun GoalScreen(viewModel: GoalViewModel, onSettings: () -> Unit, onLogWeight: () -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize()) {
+        MainHeader(stringResource(R.string.goal_title), onSettings)
+        state?.let { GoalForm(it, viewModel::edit, viewModel::save, viewModel::takeOffer, viewModel::keepGoal, onLogWeight) }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GoalForm(stored: GoalSettings, onSave: (GoalSettings, Int) -> Unit) {
+private fun GoalForm(
+    state: GoalFormState,
+    edit: ((GoalDraft) -> GoalDraft) -> Unit,
+    onSave: () -> Unit,
+    onTakeOffer: () -> Unit,
+    onKeepGoal: () -> Unit,
+    onLogWeight: () -> Unit,
+) {
     val locale = appLocale()
-    val today = LocalDate.now()
-    var mode by rememberSaveable { mutableStateOf(stored.mode) }
-    var manual by rememberSaveable { mutableStateOf(stored.manualKcal?.toString() ?: "") }
-    var sex by rememberSaveable { mutableStateOf(stored.sex) }
-    var birthYear by rememberSaveable { mutableStateOf(stored.birthYear?.toString() ?: "") }
-    var height by rememberSaveable { mutableStateOf(stored.heightCm?.short(locale) ?: "") }
-    var weight by rememberSaveable { mutableStateOf(stored.weightKg?.short(locale) ?: "") }
-    var activity by rememberSaveable { mutableStateOf(stored.activity) }
-    var weeklyChange by rememberSaveable { mutableDoubleStateOf(stored.weeklyChangeKg) }
-    var exerciseAdds by rememberSaveable { mutableStateOf(stored.exerciseAddsToBudget) }
-
-    val birthYears = today.year - GoalCalculator.ageRange.last..today.year - GoalCalculator.ageRange.first
-    val settings = GoalSettings(
-        mode = mode,
-        manualKcal = manual.toIntIn(GoalCalculator.manualRange),
-        sex = sex,
-        birthYear = birthYear.toIntIn(birthYears),
-        heightCm = height.toDecimalIn(GoalCalculator.heightRange),
-        weightKg = weight.toDecimalIn(GoalCalculator.weightRange),
-        activity = activity,
-        weeklyChangeKg = weeklyChange,
-        exerciseAddsToBudget = exerciseAdds,
-    )
-    val suggestion = GoalCalculator.suggest(settings, today)
-    val goal = if (mode == GoalMode.MANUAL) settings.manualKcal else suggestion?.kcal
+    val draft = state.draft
+    val settings = state.settings
+    val suggestion = state.suggestion
 
     Column(
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            stringResource(R.string.goal_title),
-            Modifier.semantics { heading() },
-            style = MaterialTheme.typography.headlineMedium,
-        )
+        val goalInForce = state.goalInForce
+        if (state.offer != null && goalInForce != null) OfferCard(state.offer, goalInForce, onTakeOffer, onKeepGoal)
+
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             GoalMode.entries.forEachIndexed { index, item ->
                 SegmentedButton(
-                    selected = mode == item,
-                    onClick = { mode = item },
+                    selected = draft.mode == item,
+                    onClick = { edit { it.copy(mode = item) } },
                     shape = SegmentedButtonDefaults.itemShape(index, GoalMode.entries.size),
                 ) {
                     Text(stringResource(if (item == GoalMode.SUGGESTED) R.string.mode_suggested else R.string.mode_manual))
@@ -125,36 +107,49 @@ private fun GoalForm(stored: GoalSettings, onSave: (GoalSettings, Int) -> Unit) 
             }
         }
 
-        if (mode == GoalMode.MANUAL) {
+        if (draft.mode == GoalMode.MANUAL) {
             NumberField(
-                manual, { manual = it }, stringResource(R.string.manual_goal), settings.manualKcal != null,
+                draft.manual, { text -> edit { it.copy(manual = text) } }, stringResource(R.string.manual_goal),
+                settings.manualKcal != null,
                 Modifier.fillMaxWidth(),
                 supportingText = stringResource(
                     R.string.allowed_range,
                     GoalCalculator.manualRange.first.grouped(locale),
                     GoalCalculator.manualRange.last.grouped(locale),
                 ),
+                imeAction = ImeAction.Done,
             )
         } else {
             Label(R.string.sex)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(sex == Sex.FEMALE, { sex = Sex.FEMALE }, { Text(stringResource(R.string.female)) })
-                FilterChip(sex == Sex.MALE, { sex = Sex.MALE }, { Text(stringResource(R.string.male)) })
+                FilterChip(draft.sex == Sex.FEMALE, { edit { it.copy(sex = Sex.FEMALE) } }, { Text(stringResource(R.string.female)) })
+                FilterChip(draft.sex == Sex.MALE, { edit { it.copy(sex = Sex.MALE) } }, { Text(stringResource(R.string.male)) })
             }
             NumberField(
-                birthYear, { birthYear = it }, stringResource(R.string.birth_year), settings.birthYear != null,
+                draft.birthYear, { text -> edit { it.copy(birthYear = text) } }, stringResource(R.string.birth_year),
+                settings.birthYear != null,
                 Modifier.fillMaxWidth(),
                 supportingText = stringResource(R.string.adults_only),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // One field on each line: side by side their labels did not fit with large text.
+            NumberField(
+                draft.height, { text -> edit { it.copy(height = text) } }, stringResource(R.string.height_cm),
+                settings.heightCm != null,
+                Modifier.fillMaxWidth(), decimal = true,
+                error = stringResource(R.string.allowed_range, "100", "250"),
+                imeAction = if (state.weight == null) ImeAction.Next else ImeAction.Done,
+            )
+            if (state.weight == null) {
                 NumberField(
-                    height, { height = it }, stringResource(R.string.height_cm), settings.heightCm != null,
-                    Modifier.weight(1f), decimal = true,
+                    draft.weight, { text -> edit { it.copy(weight = text) } }, stringResource(R.string.weight_kg),
+                    state.typedWeight != null,
+                    Modifier.fillMaxWidth(), decimal = true,
+                    supportingText = stringResource(R.string.goal_weight_first),
+                    error = stringResource(R.string.allowed_range, "30", "350"),
+                    imeAction = ImeAction.Done,
                 )
-                NumberField(
-                    weight, { weight = it }, stringResource(R.string.weight_kg), settings.weightKg != null,
-                    Modifier.weight(1f), decimal = true,
-                )
+            } else {
+                LoggedWeight(state.weight, onLogWeight)
             }
 
             Label(R.string.activity)
@@ -169,10 +164,10 @@ private fun GoalForm(stored: GoalSettings, onSave: (GoalSettings, Int) -> Unit) 
                         Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
-                            .selectable(activity == level, role = Role.RadioButton) { activity = level },
+                            .selectable(draft.activity == level, role = Role.RadioButton) { edit { it.copy(activity = level) } },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = activity == level, onClick = null)
+                        RadioButton(selected = draft.activity == level, onClick = null)
                         Text(stringResource(level.label), Modifier.padding(start = 12.dp))
                     }
                 }
@@ -186,17 +181,17 @@ private fun GoalForm(stored: GoalSettings, onSave: (GoalSettings, Int) -> Unit) 
                         change > 0 -> stringResource(R.string.kg_value, "+" + change.short(locale))
                         else -> stringResource(R.string.kg_value, "\u2212" + (-change).short(locale))
                     }
-                    FilterChip(weeklyChange == change, { weeklyChange = change }, { Text(text) })
+                    FilterChip(draft.weeklyChange == change, { edit { it.copy(weeklyChange = change) } }, { Text(text) })
                 }
             }
-            SuggestionCard(suggestion, sex, weeklyChange)
+            SuggestionCard(suggestion, draft.sex, draft.weeklyChange)
         }
 
         Row(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
-                .toggleable(exerciseAdds, role = Role.Switch) { exerciseAdds = it },
+                .toggleable(draft.exerciseAdds, role = Role.Switch) { on -> edit { it.copy(exerciseAdds = on) } },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).padding(end = 16.dp)) {
@@ -207,14 +202,63 @@ private fun GoalForm(stored: GoalSettings, onSave: (GoalSettings, Int) -> Unit) 
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(checked = exerciseAdds, onCheckedChange = null)
+            Switch(checked = draft.exerciseAdds, onCheckedChange = null)
         }
 
-        Button(
-            onClick = { goal?.let { onSave(settings, it) } },
-            enabled = goal != null,
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text(stringResource(R.string.save_goal)) }
+        Button(onClick = onSave, enabled = state.goal != null, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.save_goal))
+        }
+    }
+}
+
+/** The user's weight comes from the weight log once it has one, and is changed there. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LoggedWeight(weight: WeightEntry, onLogWeight: () -> Unit) {
+    val locale = appLocale()
+    val date = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.padding(vertical = 4.dp)) {
+            Text(stringResource(R.string.goal_weight), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.goal_weight_logged, weight.kg.short(locale), weight.date.format(date)),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        OutlinedButton(onClick = onLogWeight) { Text(stringResource(R.string.goal_weight_change)) }
+    }
+}
+
+/** A new weight or a new year has moved the suggestion. The goal stays until the user takes the new one. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OfferCard(offer: SuggestedGoal, goalInForce: Int, onTake: () -> Unit, onKeep: () -> Unit) {
+    val locale = appLocale()
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                stringResource(R.string.goal_offer_title),
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(stringResource(R.string.goal_offer_body, offer.kcal.grouped(locale), goalInForce.grouped(locale)))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onTake) { Text(stringResource(R.string.goal_offer_take, offer.kcal.grouped(locale))) }
+                OutlinedButton(onClick = onKeep) {
+                    Text(stringResource(R.string.goal_offer_keep, goalInForce.grouped(locale)))
+                }
+            }
+        }
     }
 }
 

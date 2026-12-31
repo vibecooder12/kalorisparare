@@ -8,4 +8,12 @@
     <string name="goal_minimum_loss_same">You still lose about %1$s\u00A0kg per week.</string>
     <string name="goal_minimum_no_change">That is about what you burn, so your weight is expected to stay the same.</string>
     <string name="goal_minimum_gain">That is more than you are estimated to burn, so your weight is expected to go up by about %1$s\u00A0kg per week.</string>
+    <string name="goal_weight">Weight</string>
+    <string name="goal_weight_logged">%1$s\u00A0kg, logged %2$s</string>
+    <string name="goal_weight_change">Log a new weight</string>
+    <string name="goal_weight_first">Becomes the first entry in your weight log.</string>
+    <string name="goal_offer_title">New suggested goal</string>
+    <string name="goal_offer_body">The suggestion is now %1$s\u00A0kcal per day. It follows your latest weight and your age. Your goal is still %2$s\u00A0kcal.</string>
+    <string name="goal_offer_take">Use %1$s\u00A0kcal</string>
+    <string name="goal_offer_keep">Keep %1$s\u00A0kcal</string>
 </resources>
