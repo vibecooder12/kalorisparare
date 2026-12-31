@@ -11,10 +11,14 @@
     <string name="about_version_title">Version</string>
     <string name="about_version">Kalorispårare %1$s</string>
     <string name="about_privacy_title">Det här lämnar telefonen</string>
-    <string name="about_privacy">Det du loggar sparas bara på den här telefonen. Appen har inga konton, ingen reklam och ingen spårning. Det enda den skickar är det du söker efter bland förpackade varor och de streckkoder du skannar eller skriver in. De går till Open Food Facts.</string>
+    <string name="about_privacy">Det du loggar sparas bara på den här telefonen. Det tas inte med i säkerhetskopior till molnet. När du byter telefon kan dagboken och inställningarna följa med, direkt från den gamla telefonen till den nya. Appen har inga konton, ingen reklam och ingen spårning. Det enda den skickar är det du söker efter bland förpackade varor och de streckkoder du skannar eller skriver in. De går till Open Food Facts.</string>
     <string name="about_sources_title">Källor</string>
     <string name="about_food_sources">Råvaror och maträtter kommer från Livsmedelsverkets livsmedelsdatabas (CC BY 4.0). Förpackade varor kommer från Open Food Facts (ODbL), där frivilliga lägger in dem, så jämför med förpackningen.</string>
     <string name="about_goal_source">Det föreslagna målet räknas ut med Mifflin-St Jeors formel. Det är en uppskattning, inte medicinsk rådgivning.</string>
+    <string name="about_licenses_title">Öppen källkod</string>
+    <string name="about_licenses_intro">Appen är byggd med de här delarna med öppen källkod. Alla används under Apache-licensen, version 2.0.</string>
+    <string name="about_licenses_parts">AndroidX och Jetpack Compose, med Navigation, Room, DataStore och CameraX (The Android Open Source Project)\nKotlin och kotlinx-biblioteken för coroutines och serialization (JetBrains med flera)\nzxing-cpp, som läser streckkoderna (upphovspersonerna till ZXing och zxing-cpp)\nMaterial Symbols, ikonerna (Google)</string>
+    <string name="about_licenses_where">Licensen finns att läsa på apache.org/licenses/LICENSE-2.0</string>
     <string name="log_weight">Logga vikt</string>
     <string name="could_not_save">Det gick inte att spara. Telefonens lagring kan vara full.</string>
     <string name="number_invalid">Inte ett tal som går att använda här.</string>

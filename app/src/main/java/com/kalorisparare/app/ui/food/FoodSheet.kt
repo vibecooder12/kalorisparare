@@ -23,6 +23,13 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
@@ -92,6 +99,7 @@ fun FoodSheet(
                 }
             }
         }
+        val kcalField = remember { FocusRequester() }
         OutlinedTextField(
             value = draft.name,
             onValueChange = viewModel::setName,
@@ -101,6 +109,9 @@ fun FoodSheet(
                 capitalization = KeyboardCapitalization.Sentences,
                 imeAction = ImeAction.Next,
             ),
+            // Straight to the calories. Left to itself, Next stops at the saved foods and the unit chips on a phone
+            // that is used with keys rather than by touch, where every button can hold the focus.
+            keyboardActions = KeyboardActions(onNext = { kcalField.requestFocus() }),
             modifier = Modifier.fillMaxWidth(),
         )
 
@@ -128,18 +139,23 @@ fun FoodSheet(
                 )
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            NumberField(
-                draft.kcal, viewModel::setKcal, stringResource(unit.kcalLabel), state.kcalValue != null,
-                Modifier.weight(1f),
-                error = stringResource(R.string.number_whole_range, 0.grouped(locale), unit.maxKcal.grouped(locale)),
-            )
-            NumberField(
-                draft.amount, viewModel::setAmount, stringResource(unit.amountLabel), state.amountValue != null,
-                Modifier.weight(1f), decimal = true,
-                error = stringResource(R.string.number_above_zero, unit.maxAmount.toInt().grouped(locale)),
-                imeAction = ImeAction.Done,
-            )
+        // Side by side while both labels have room on one line, otherwise one under the other.
+        BoxWithConstraints {
+            val beside = maxWidth / LocalDensity.current.fontScale >= 300.dp
+            val each = if (beside) (maxWidth - 12.dp) / 2 else maxWidth
+            FairRow {
+                NumberField(
+                    draft.kcal, viewModel::setKcal, stringResource(unit.kcalLabel), state.kcalValue != null,
+                    Modifier.width(each).focusRequester(kcalField),
+                    error = stringResource(R.string.number_whole_range, 0.grouped(locale), unit.maxKcal.grouped(locale)),
+                )
+                NumberField(
+                    draft.amount, viewModel::setAmount, stringResource(unit.amountLabel), state.amountValue != null,
+                    Modifier.width(each), decimal = true,
+                    error = stringResource(R.string.number_above_zero, unit.maxAmount.toInt().grouped(locale)),
+                    imeAction = ImeAction.Done,
+                )
+            }
         }
         if (prefill != null && unit == prefill.unit) {
             val quickAmounts = listOfNotNull(
