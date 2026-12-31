@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="exercise_search">Sök aktivitet</string>
+    <string name="exercise_recent">Senaste</string>
+    <string name="exercise_last_time">senast %1$s</string>
+    <string name="exercise_own">Finns den inte i listan?</string>
+    <string name="exercise_own_new">Egen aktivitet</string>
+    <string name="exercise_own_named">Lägg till ”%1$s” som egen aktivitet</string>
+    <string name="exercise_own_detail">Skriv namn och kalorier själv</string>
+    <string name="exercise_no_match">Ingen aktivitet i listan stämmer.</string>
+
+    <string name="exercise_change_activity">Byt aktivitet</string>
+    <string name="exercise_choose_from_list">Välj ur listan</string>
+    <string name="exercise_rate_saved">%1$s\u00A0kcal per minut utöver vila, den takt som passet sparades med</string>
+    <string name="exercise_no_weight">Du har inte loggat någon vikt.</string>
+    <string name="exercise_minutes">Minuter</string>
+    <string name="exercise_kcal_calculated">Uträknat: %1$s × %2$s</string>
+    <string name="exercise_kcal_waits">Räknas ut när du anger minuter.</string>
+    <string name="exercise_kcal_own">Din egen siffra. Minuterna ger %1$s.</string>
+    <string name="exercise_kcal_own_no_minutes">Din egen siffra.</string>
+    <string name="exercise_use_calculated">Räkna ut från minuterna</string>
+</resources>
