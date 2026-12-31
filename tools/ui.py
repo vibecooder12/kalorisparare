@@ -144,8 +144,7 @@ def fill(label, value, erase=0, index=0):
         type_text(value)
         return
     # What the field holds is read, deleted from its end and typed again, until the field shows the value. Counting
-    # on the keys alone went wrong on a busy computer: the key that moves to the end came late and 180 became 1800,
-    # and selecting everything with Ctrl+A sometimes selected nothing.
+    # on the keys alone went wrong on a busy computer, and selecting everything with Ctrl+A sometimes selected nothing.
     seen = []
     for _ in range(4):
         held = focused_text()
@@ -153,8 +152,11 @@ def fill(label, value, erase=0, index=0):
         if held == value:
             return
         if held:
-            sh("input", "keyevent", "123")  # to the end
+            # Backwards and forwards from the cursor, as many times as the field has letters: the key that moves
+            # to the end is not always honoured, and then deleting backwards alone leaves what is right of the
+            # cursor (100 became 1800).
             sh("input", "keyevent", *["67"] * len(held))
+            sh("input", "keyevent", *["112"] * len(held))
         type_text(value)
     if focused_text() == value:
         return
