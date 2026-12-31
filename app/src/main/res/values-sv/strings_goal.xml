@@ -6,4 +6,12 @@
     <string name="goal_minimum_loss_same">Då går du ändå ner ungefär %1$s\u00A0kg per vecka.</string>
     <string name="goal_minimum_no_change">Det är ungefär vad du gör av med, så vikten väntas ligga kvar.</string>
     <string name="goal_minimum_gain">Det är mer än du beräknas göra av med, så vikten väntas öka med ungefär %1$s\u00A0kg per vecka.</string>
+    <string name="goal_weight">Vikt</string>
+    <string name="goal_weight_logged">%1$s\u00A0kg, loggad %2$s</string>
+    <string name="goal_weight_change">Logga ny vikt</string>
+    <string name="goal_weight_first">Blir den första posten i din viktlogg.</string>
+    <string name="goal_offer_title">Nytt föreslaget mål</string>
+    <string name="goal_offer_body">Förslaget är nu %1$s\u00A0kcal per dag. Det följer din senaste vikt och din ålder. Ditt mål är fortfarande %2$s\u00A0kcal.</string>
+    <string name="goal_offer_take">Använd %1$s\u00A0kcal</string>
+    <string name="goal_offer_keep">Behåll %1$s\u00A0kcal</string>
 </resources>
