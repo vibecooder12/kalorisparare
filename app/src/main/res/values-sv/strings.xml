@@ -118,7 +118,6 @@
     <string name="notice_not_found">Streckkoden finns inte i databasen. Fyll i värdena från förpackningen, så känner appen igen den nästa gång.</string>
     <string name="notice_store_barcode">Det här är butikens egen streckkod för varor som säljs efter vikt, så den går inte att slå upp. Fyll i värdena själv eller sök på namnet.</string>
     <string name="notice_no_calories">Produkten finns i databasen men saknar kalorier. Fyll i dem från förpackningen.</string>
-    <string name="search_hint">Mat, märke eller streckkod</string>
     <string name="search_intro">Sök bland 2 600 svenska livsmedel och rätter, eller efter förpackade varor med namn, märke eller streckkodsnummer.</string>
     <string name="section_products">Förpackade varor</string>
     <string name="section_swedish_foods">Råvaror och maträtter</string>

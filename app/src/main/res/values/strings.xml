@@ -118,7 +118,6 @@
     <string name="notice_not_found">This barcode isn\'t in the database. Fill in the values from the package, and the app will recognize it next time.</string>
     <string name="notice_store_barcode">This is the shop\'s own barcode for goods sold by weight, so it can\'t be looked up. Fill in the values yourself or search by name.</string>
     <string name="notice_no_calories">The database has this product but not its calories. Fill them in from the package.</string>
-    <string name="search_hint">Food, brand or barcode</string>
     <string name="search_intro">Search 2,600 Swedish foods and dishes, or packaged products by name, brand or barcode number.</string>
     <string name="section_products">Packaged products</string>
     <string name="section_swedish_foods">Ingredients and dishes</string>

@@ -10,6 +10,7 @@ import com.kalorisparare.app.domain.GoalSettings
 import com.kalorisparare.app.domain.Sex
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
@@ -17,6 +18,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -263,6 +265,35 @@ class WeightViewModelTest {
         assertEquals(GoalCalculator.suggest(form.copy(weightKg = 78.0), today)!!.kcal, suggestion.kcal)
         assertEquals(listOf(goal), repository.goalChanges.first().map { it.kcal })
         assertEquals(suggestion, tab().loaded().suggestion)
+    }
+
+    @Test fun `a suggestion the user has declined is not offered on the tab or after a save`() = runBlocking {
+        val form = GoalSettings(
+            mode = GoalMode.SUGGESTED, sex = Sex.MALE, birthYear = 1990, heightCm = 180.0, weightKg = 82.5,
+            activity = ActivityLevel.LIGHT, weeklyChangeKg = -0.5,
+        )
+        repository.saveGoal(form, GoalCalculator.suggest(form, today)!!.kcal, today.minusDays(10))
+        val at78 = GoalCalculator.suggest(form.copy(weightKg = 78.0), today)!!.kcal
+        val declined = MutableStateFlow<Int?>(null)
+        fun tab() = WeightViewModel(SavedStateHandle(), repository, diary.today, declined)
+        fun saved(kg: String): LogWeightResult? {
+            val viewModel = LogWeightViewModel(SavedStateHandle(), LogWeight(), repository, diary.today, ',') { declined.value }
+            viewModel.setKg(kg)
+            viewModel.save()
+            return viewModel.state.value.result
+        }
+
+        assertEquals(at78, (saved("78,0") as LogWeightResult.Saved).suggestion!!.kcal)
+        assertEquals(at78, tab().loaded().suggestion!!.kcal)
+        // The user says no in the goal form: the tab stops offering it, while it is still what the app would suggest.
+        declined.value = at78
+        assertNull(tab().loaded().suggestion)
+        assertEquals(at78, repository.suggestionToConfirm.first()!!.kcal)
+        // Another weight and back again moves the suggestion to the declined one, which is no news.
+        assertNotNull((saved("80,0") as LogWeightResult.Saved).suggestion)
+        assertEquals(LogWeightResult.Saved(null), saved("78,0"))
+        // A suggestion that is not the declined one is offered as before.
+        assertNotNull(tab().also { saved("80,0") }.loaded().suggestion)
     }
 
     @Test fun `a weight that does not move the suggestion says nothing about it`() = runBlocking {

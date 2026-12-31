@@ -1,5 +1,7 @@
 package com.kalorisparare.app.ui.weight
 
+import com.kalorisparare.app.ui.goal.StoredDecline
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,7 +78,8 @@ fun WeightTabContent(
     onSettings: () -> Unit,
 ) {
     val repository = container.repository
-    val viewModel = viewModel { WeightViewModel(createSavedStateHandle(), repository, container.today) }
+    val declined = StoredDecline.of(LocalContext.current)
+    val viewModel = viewModel { WeightViewModel(createSavedStateHandle(), repository, container.today, declined.changes) }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     // The app may have been left open past midnight.
@@ -124,8 +127,9 @@ fun LogWeightContent(
     val repository = container.repository
     val locale = appLocale()
     val separator = DecimalFormatSymbols.getInstance(locale).decimalSeparator
+    val declined = StoredDecline.of(LocalContext.current)
     val viewModel = viewModel(key = key.toString()) {
-        LogWeightViewModel(createSavedStateHandle(), key, repository, container.today, separator)
+        LogWeightViewModel(createSavedStateHandle(), key, repository, container.today, separator) { declined.kcal }
     }
     // Typed text has to come back at once, or the keyboard and the field disagree about what it says.
     val state by viewModel.state.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)

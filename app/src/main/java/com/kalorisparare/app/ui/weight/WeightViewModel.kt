@@ -10,7 +10,9 @@ import com.kalorisparare.app.ui.common.stored
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -81,11 +83,16 @@ data class WeightState(
     val charted: List<WeightEntry> get() = entries.orEmpty().filter { it.date >= chartStart }
 }
 
-/** The weight tab. The chosen period is kept through rotation and through Android putting the app away. */
+/**
+ * The weight tab. The chosen period is kept through rotation and through Android putting the app away.
+ *
+ * @param declined the suggested goal that the user has turned down in the goal form, if any.
+ */
 class WeightViewModel(
     private val saved: SavedStateHandle,
     private val repository: Repository,
     private val now: () -> LocalDate,
+    declined: Flow<Int?> = flowOf(null),
 ) : ViewModel() {
     private val today = MutableStateFlow(now())
     private val period = MutableStateFlow(
@@ -93,8 +100,10 @@ class WeightViewModel(
     )
 
     val state: StateFlow<WeightState> =
-        combine(today, period, repository.weights, repository.suggestionToConfirm) { today, period, weights, suggestion ->
-            WeightState(today, weights, period, suggestion)
+        combine(today, period, repository.weights, repository.suggestionToConfirm, declined) {
+                today, period, weights, suggestion, declined ->
+            // A suggestion that the user has said no to in the goal form is not offered here either.
+            WeightState(today, weights, period, suggestion?.takeIf { it.kcal != declined })
         }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeightState(today.value, period = period.value))
 

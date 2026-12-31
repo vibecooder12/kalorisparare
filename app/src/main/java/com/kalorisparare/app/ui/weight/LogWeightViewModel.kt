@@ -82,6 +82,7 @@ data class LogWeightState(
  * putting the app away.
  *
  * @param separator the decimal sign of the user's language, for the weight that the sheet opens with.
+ * @param declined the suggested goal that the user has turned down in the goal form, if any.
  */
 class LogWeightViewModel(
     private val saved: SavedStateHandle,
@@ -89,6 +90,7 @@ class LogWeightViewModel(
     private val repository: Repository,
     now: () -> LocalDate,
     private val separator: Char,
+    private val declined: () -> Int? = { null },
 ) : ViewModel() {
     private val today = now()
     private val _state = MutableStateFlow(LogWeightState(today))
@@ -151,7 +153,8 @@ class LogWeightViewModel(
             val before = repository.suggestionToConfirm.first()
             repository.saveWeight(state.date, kg)
             val after = repository.suggestionToConfirm.first()
-            LogWeightResult.Saved(after.takeIf { it?.kcal != before?.kcal })
+            // Nor is one that the user has said no to: the goal form would not offer it.
+            LogWeightResult.Saved(after.takeIf { it?.kcal != before?.kcal && it?.kcal != declined() })
         }
     }
 

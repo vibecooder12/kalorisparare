@@ -23,6 +23,8 @@ import com.kalorisparare.app.ui.nav.Shell
 import com.kalorisparare.app.ui.settings.Settings
 import com.kalorisparare.app.ui.short
 import com.kalorisparare.app.ui.weight.LogWeight
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 
 /** The tab with the goal form. */
@@ -37,12 +39,31 @@ private class SavedDraft(private val saved: SavedStateHandle) : DraftStore {
     override fun write(draft: String) { saved[DRAFT] = draft }
 }
 
-/** Kept in a small file of its own, so that it holds when the app is closed and opened again. */
-private class StoredDecline(context: Context) : DeclinedSuggestion {
-    private val file = context.applicationContext.getSharedPreferences("goal_form", Context.MODE_PRIVATE)
+/**
+ * The suggestion the user has said no to. Kept in a small file of its own, so that it holds when the app is closed
+ * and opened again. There is one of these for the whole app: the goal form writes it, and the weight tab follows
+ * [changes] so that it does not go on offering what the form no longer does.
+ */
+class StoredDecline private constructor(context: Context) : DeclinedSuggestion {
+    private val file = context.getSharedPreferences("goal_form", Context.MODE_PRIVATE)
+    private val current = MutableStateFlow(if (file.contains(DECLINED)) file.getInt(DECLINED, 0) else null)
+
+    /** The declined suggestion now and whenever it changes. */
+    val changes: StateFlow<Int?> = current
+
     override var kcal: Int?
-        get() = if (file.contains(DECLINED)) file.getInt(DECLINED, 0) else null
-        set(value) = file.edit { if (value == null) remove(DECLINED) else putInt(DECLINED, value) }
+        get() = current.value
+        set(value) {
+            file.edit { if (value == null) remove(DECLINED) else putInt(DECLINED, value) }
+            current.value = value
+        }
+
+    companion object {
+        @Volatile private var only: StoredDecline? = null
+
+        fun of(context: Context): StoredDecline =
+            only ?: synchronized(this) { only ?: StoredDecline(context.applicationContext).also { only = it } }
+    }
 }
 
 fun EntryProviderScope<NavKey>.goalEntries(shell: Shell) {
@@ -55,7 +76,7 @@ fun EntryProviderScope<NavKey>.goalEntries(shell: Shell) {
                 SavedDraft(createSavedStateHandle()),
                 container.repository,
                 container.today,
-                StoredDecline(context),
+                StoredDecline.of(context),
                 decimal = { it.short(locale) },
             )
         }
