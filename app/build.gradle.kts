@@ -1,8 +1,30 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
+}
+
+// The key that signs a release is never in git. Its four parts come from keystore.properties in the project's
+// folder, or from the environment (README.md shows both). Without a key the release build is left unsigned.
+val keystoreProperties = Properties().apply {
+    providers.fileContents(rootProject.layout.projectDirectory.file("keystore.properties")).asText.orNull
+        ?.let { load(it.reader()) }
+}
+val releaseKey: Map<String, String> = mapOf(
+    "storeFile" to "KALORI_KEYSTORE",
+    "storePassword" to "KALORI_KEYSTORE_PASSWORD",
+    "keyAlias" to "KALORI_KEY_ALIAS",
+    "keyPassword" to "KALORI_KEY_PASSWORD",
+).mapNotNull { (property, variable) ->
+    val value = keystoreProperties.getProperty(property) ?: providers.environmentVariable(variable).orNull
+    value?.trim()?.takeIf { it.isNotEmpty() }?.let { property to it }
+}.toMap()
+require(releaseKey.isEmpty() || releaseKey.size == 4) {
+    "The release key is incomplete. Given: ${releaseKey.keys.joinToString()}. " +
+        "Needed: storeFile, storePassword, keyAlias and keyPassword, or none of them for an unsigned build."
 }
 
 android {
@@ -15,9 +37,32 @@ android {
         applicationId = "com.kalorisparare.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        if (releaseKey.isNotEmpty()) {
+            create("release") {
+                storeFile = rootProject.file(releaseKey.getValue("storeFile"))
+                storePassword = releaseKey.getValue("storePassword")
+                keyAlias = releaseKey.getValue("keyAlias")
+                keyPassword = releaseKey.getValue("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        // Debug and release share the application ID, so that either can update the other on a phone: the diary
+        // belongs to the ID, and Android only asks that both are signed with the same key.
+        release {
+            // R8 removes the code that is never used and renames and optimizes the rest; unused resources go too.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
+        }
     }
 
     buildFeatures {

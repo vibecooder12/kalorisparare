@@ -9,6 +9,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.PrimaryKey
+import androidx.room.ProvidedAutoMigrationSpec
 import androidx.room.Query
 import androidx.room.RenameColumn
 import androidx.room.RoomDatabase
@@ -17,8 +18,12 @@ import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.Upsert
 import androidx.room.migration.AutoMigrationSpec
+import androidx.sqlite.SQLiteConnection
 import com.kalorisparare.app.domain.FoodUnit
+import com.kalorisparare.app.domain.GoalCalculator
 import kotlinx.coroutines.flow.Flow
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.LocalDate
 
 enum class Meal { BREAKFAST, LUNCH, DINNER, SNACK }
@@ -39,6 +44,11 @@ data class FoodEntry(
     val kcal: Int,
 )
 
+/**
+ * @property activity the id of the preset activity that the entry was made from. Null when the user typed the
+ *   activity and its calories themselves.
+ * @property kcalPerMinute the rate that the preset gave for the user's weight when the entry was made.
+ */
 @Entity(tableName = "exercise_entry", indices = [Index("date")])
 data class ExerciseEntry(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -46,6 +56,8 @@ data class ExerciseEntry(
     val name: String,
     val minutes: Int?,
     val kcal: Int,
+    val activity: String? = null,
+    val kcalPerMinute: Double? = null,
 )
 
 /**
@@ -65,6 +77,20 @@ data class SavedFood(
 
 @Entity(tableName = "goal_change")
 data class GoalChangeRow(@PrimaryKey val fromDate: LocalDate, val kcal: Int)
+
+/** What the user weighed on a day. [kg] has one decimal, see [loggedKg]. */
+@Entity(tableName = "weight_entry")
+data class WeightEntry(@PrimaryKey val date: LocalDate, val kg: Double)
+
+/**
+ * [kg] as the diary keeps a weight: with one decimal, the way a scale shows it. Null if it is not a weight that the
+ * app accepts, which is 30 to 350 kg as in the goal form.
+ */
+fun loggedKg(kg: Double): Double? {
+    if (kg !in GoalCalculator.weightRange) return null
+    // Rounded as the number is written, so that 82.55 becomes 82.6. Its binary value lies just below, at 82.5499...
+    return BigDecimal.valueOf(kg).setScale(1, RoundingMode.HALF_UP).toDouble()
+}
 
 data class DayTotal(val date: LocalDate, val kcal: Int)
 
@@ -91,6 +117,17 @@ interface DiaryDao {
     @Delete suspend fun deleteFood(entry: FoodEntry)
     @Upsert suspend fun upsertExercise(entry: ExerciseEntry)
     @Delete suspend fun deleteExercise(entry: ExerciseEntry)
+
+    /**
+     * The entry made last of each preset activity, and of each activity name that the user typed themselves, the
+     * newest first. Typed names that differ in upper and lower case only are different names here.
+     */
+    @Query(
+        "SELECT * FROM exercise_entry WHERE id IN (" +
+            "SELECT MAX(id) FROM exercise_entry GROUP BY activity, CASE WHEN activity IS NULL THEN name END" +
+            ") ORDER BY id DESC",
+    )
+    fun latestOfEachExercise(): Flow<List<ExerciseEntry>>
 
     @Query("SELECT * FROM saved_food ORDER BY lastUsed DESC")
     fun savedFoods(): Flow<List<SavedFood>>
@@ -139,7 +176,32 @@ interface DiaryDao {
     @Query("SELECT * FROM goal_change ORDER BY fromDate")
     fun goalChanges(): Flow<List<GoalChangeRow>>
 
+    @Query("SELECT * FROM goal_change ORDER BY fromDate")
+    suspend fun goalChangesNow(): List<GoalChangeRow>
+
     @Upsert suspend fun upsertGoal(goal: GoalChangeRow)
+
+    @Query("SELECT * FROM weight_entry ORDER BY date")
+    fun weights(): Flow<List<WeightEntry>>
+
+    /** The weight of the last day that has one. */
+    @Query("SELECT * FROM weight_entry ORDER BY date DESC LIMIT 1")
+    fun latestWeight(): Flow<WeightEntry?>
+
+    @Query("SELECT * FROM weight_entry ORDER BY date DESC LIMIT 1")
+    suspend fun latestWeightNow(): WeightEntry?
+
+    @Upsert suspend fun upsertWeight(entry: WeightEntry)
+
+    @Query("DELETE FROM weight_entry WHERE date = :date")
+    suspend fun deleteWeight(date: LocalDate)
+
+    /** Applies [goal] from its day on. The [weight] it was worked out from is logged with it, if it is a new one. */
+    @Transaction
+    suspend fun saveGoal(goal: GoalChangeRow, weight: WeightEntry?) {
+        if (weight != null && weight.kg != latestWeightNow()?.kg) upsertWeight(weight)
+        upsertGoal(goal)
+    }
 }
 
 /** Version 2 counts foods in grams and milliliters too, not only in portions. */
@@ -148,10 +210,46 @@ interface DiaryDao {
 @RenameColumn(tableName = "saved_food", fromColumnName = "kcalPerPortion", toColumnName = "unitKcal")
 class UnitsMigration : AutoMigrationSpec
 
+/**
+ * Version 3 has a table of weights, and exercise entries remember the preset activity they were made from.
+ *
+ * Until then the user's weight was a field of the goal form, kept in the settings file. It becomes the first row of
+ * the new table, dated the day the goal was last saved, which is when the user last stated it. This is part of the
+ * migration, so it happens once, together with the new table or not at all: not again after the user has removed
+ * their weights, and never in a new installation, which starts at version 3.
+ *
+ * @param legacyWeightKg reads the weight in the settings file, null if there is none. If it throws, the migration
+ *   is undone and tried again the next time the database is opened.
+ * @param today the date for the weight when no goal has been saved.
+ */
+@ProvidedAutoMigrationSpec
+class WeightsMigration(
+    private val legacyWeightKg: () -> Double?,
+    private val today: () -> LocalDate = LocalDate::now,
+) : AutoMigrationSpec {
+    override fun onPostMigrate(connection: SQLiteConnection) {
+        val kg = legacyWeightKg()?.let(::loggedKg) ?: return
+        val today = today().toEpochDay()
+        val goalSaved = connection.prepare("SELECT MAX(fromDate) FROM goal_change").use { latest ->
+            if (latest.step() && !latest.isNull(0)) latest.getLong(0) else today
+        }
+        connection.prepare("INSERT INTO weight_entry (date, kg) VALUES (?, ?)").use { insert ->
+            // Never later than today, in case the phone's clock was ahead when the goal was saved: a weight dated
+            // in the future would stay the current weight whatever the user logs.
+            insert.bindLong(1, minOf(goalSaved, today))
+            insert.bindDouble(2, kg)
+            insert.step()
+        }
+    }
+}
+
 @Database(
-    entities = [FoodEntry::class, ExerciseEntry::class, SavedFood::class, GoalChangeRow::class],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2, spec = UnitsMigration::class)],
+    entities = [FoodEntry::class, ExerciseEntry::class, SavedFood::class, GoalChangeRow::class, WeightEntry::class],
+    version = 3,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2, spec = UnitsMigration::class),
+        AutoMigration(from = 2, to = 3, spec = WeightsMigration::class),
+    ],
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {

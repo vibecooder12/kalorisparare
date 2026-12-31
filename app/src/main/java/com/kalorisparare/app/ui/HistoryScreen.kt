@@ -6,6 +6,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -37,6 +40,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -79,7 +84,7 @@ fun HistoryScreen(viewModel: HistoryViewModel, onOpenDay: (LocalDate) -> Unit) {
                         selected = days == count,
                         onClick = { viewModel.showDays(count) },
                         shape = SegmentedButtonDefaults.itemShape(index, 2),
-                    ) { Text(stringResource(R.string.last_days, count)) }
+                    ) { Text(pluralStringResource(R.plurals.last_days, count, count)) }
                 }
             }
         }
@@ -97,7 +102,8 @@ fun HistoryScreen(viewModel: HistoryViewModel, onOpenDay: (LocalDate) -> Unit) {
                         style = MaterialTheme.typography.headlineSmall,
                     )
                     Text(
-                        stringResource(R.string.average_eaten, logged.size, list.size),
+                        // The number of logged days decides the form: "1 av 7 dagar loggad", "3 av 7 dagar loggade".
+                        pluralStringResource(R.plurals.average_eaten, logged.size, logged.size, list.size),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -115,6 +121,7 @@ fun HistoryScreen(viewModel: HistoryViewModel, onOpenDay: (LocalDate) -> Unit) {
 }
 
 /** Bars show what was eaten; the line shows the goal that applied each day. Tapping a day opens it. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HistoryChart(days: List<DaySummary>, locale: Locale, onOpenDay: (LocalDate) -> Unit) {
     val barColor = MaterialTheme.colorScheme.primary
@@ -130,8 +137,30 @@ private fun HistoryChart(days: List<DaySummary>, locale: Locale, onOpenDay: (Loc
     val step = if (highest <= 1500) 500 else ceil(highest / 3000.0).toInt() * 1000
     val top = maxOf(1, ceil(highest / step.toDouble()).toInt()) * step
 
+    // The texts follow the font size the user has chosen, so the room for them is measured and never a fixed size.
+    val axisLabels = remember(top, step, locale, textStyle, measurer) {
+        (0..top step step).map { it to measurer.measure(it.grouped(locale), textStyle) }
+    }
+    val dayLabels = remember(days, locale, textStyle, measurer) {
+        // Day and month in the order of the user's language: 31/12 in Swedish, 12/31 in American English.
+        val pattern = if (days.size <= 7) "EEE" else android.text.format.DateFormat.getBestDateTimePattern(locale, "Md")
+        val format = DateTimeFormatter.ofPattern(pattern, locale)
+        days.map { measurer.measure(it.date.format(format), textStyle) }
+    }
+    val density = LocalDensity.current
+    val gap = with(density) { 8.dp.toPx() }
+    val labelGap = with(density) { 6.dp.toPx() }
+    val axisWidth = axisLabels.maxOf { it.second.size.width } + gap
+    // The highest axis label is centred on the top line, so half of it has to fit above the plot.
+    val plotTop = maxOf(gap, axisLabels.last().second.size.height / 2f)
+    val labelRow = labelGap + dayLabels.maxOf { it.size.height }
+    val chartHeight = 188.dp + with(density) { (plotTop + labelRow).toDp() }
+
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             LegendItem(stringResource(R.string.eaten)) {
                 Surface(Modifier.size(12.dp), shape = RoundedCornerShape(3.dp), color = barColor) {}
             }
@@ -141,31 +170,28 @@ private fun HistoryChart(days: List<DaySummary>, locale: Locale, onOpenDay: (Loc
                 }
             }
         }
-        val dayFormat = DateTimeFormatter.ofPattern(if (days.size <= 7) "EEE" else "d/M", locale)
-        val axisWidth = 44.dp
         Canvas(
             Modifier
                 .fillMaxWidth()
-                .height(220.dp)
+                .height(chartHeight)
                 .semantics { contentDescription = description }
-                .pointerInput(days) {
+                .pointerInput(days, axisWidth) {
                     detectTapGestures { tap ->
-                        val left = axisWidth.toPx()
-                        val slot = (size.width - left) / days.size
-                        if (tap.x >= left) days.getOrNull(((tap.x - left) / slot).toInt())?.let { onOpenDay(it.date) }
+                        val slot = (size.width - axisWidth) / days.size
+                        if (tap.x >= axisWidth) {
+                            days.getOrNull(((tap.x - axisWidth) / slot).toInt())?.let { onOpenDay(it.date) }
+                        }
                     }
                 },
         ) {
-            val left = axisWidth.toPx()
-            val plotTop = 8.dp.toPx()
-            val bottom = size.height - 24.dp.toPx()
+            val left = axisWidth
+            val bottom = size.height - labelRow
             val slot = (size.width - left) / days.size
             fun y(kcal: Int) = bottom - (bottom - plotTop) * kcal / top
 
-            for (value in 0..top step step) {
+            for ((value, text) in axisLabels) {
                 drawLine(gridColor, Offset(left, y(value)), Offset(size.width, y(value)), 1.dp.toPx())
-                val text = measurer.measure(value.grouped(locale), textStyle)
-                drawText(text, topLeft = Offset(left - 8.dp.toPx() - text.size.width, y(value) - text.size.height / 2))
+                drawText(text, topLeft = Offset(left - gap - text.size.width, y(value) - text.size.height / 2))
             }
 
             val barWidth = minOf(24.dp.toPx(), slot - 2.dp.toPx())
@@ -186,16 +212,45 @@ private fun HistoryChart(days: List<DaySummary>, locale: Locale, onOpenDay: (Loc
             drawGoal(days, surfaceColor, 4.dp.toPx(), left, slot, ::y)
             drawGoal(days, goalColor, 2.dp.toPx(), left, slot, ::y)
 
-            // One label per day for a week; for a month every seventh, counted back from today.
-            days.forEachIndexed { i, day ->
-                if (days.size <= 7 || (days.lastIndex - i) % 7 == 0) {
-                    val text = measurer.measure(day.date.format(dayFormat), textStyle)
-                    val x = (left + slot * (i + 0.5f) - text.size.width / 2).coerceAtMost(size.width - text.size.width)
-                    drawText(text, topLeft = Offset(x, bottom + 6.dp.toPx()))
-                }
-            }
+            // One label per day for a week and every seventh for a month, or fewer when the texts are too wide.
+            val places = dayLabelPlaces(
+                widths = dayLabels.map { it.size.width },
+                left = left,
+                slot = slot,
+                right = size.width,
+                minGap = labelGap,
+                every = if (days.size <= 7) 1 else 7,
+            )
+            for ((day, x) in places) drawText(dayLabels[day], topLeft = Offset(x, bottom + labelGap))
         }
     }
+}
+
+/**
+ * Which days get a label under the chart, and where it starts: pairs of the day's index and the label's left edge.
+ *
+ * A label is centred under its day, but stays between [left] and [right]. Every [every]-th day gets one, counted back
+ * from the last day so that the latest day always has its label. If those would touch, with less than [minGap]
+ * between them, every second or third of them is kept, then only the first and the last day, then only the last.
+ */
+internal fun dayLabelPlaces(
+    widths: List<Int>,
+    left: Float,
+    slot: Float,
+    right: Float,
+    minGap: Float,
+    every: Int,
+): List<Pair<Int, Float>> {
+    val last = widths.lastIndex
+    fun places(stride: Int) = (last downTo 0 step stride).reversed().map { day ->
+        val centred = left + slot * (day + 0.5f) - widths[day] / 2f
+        day to centred.coerceAtMost(right - widths[day]).coerceAtLeast(left)
+    }
+    fun apart(places: List<Pair<Int, Float>>) =
+        places.zipWithNext().all { (a, b) -> a.second + widths[a.first] + minGap <= b.second }
+
+    val strides = listOf(every, every * 2, every * 3).filter { it < last } + listOfNotNull(last.takeIf { it > 0 })
+    return strides.map(::places).firstOrNull(::apart) ?: places(maxOf(last, 1)).takeLast(1)
 }
 
 private fun DrawScope.drawGoal(
@@ -235,6 +290,8 @@ private fun HistoryRow(day: DaySummary, locale: Locale, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .heightIn(min = 56.dp)
             .padding(vertical = 8.dp),
+        // The space keeps the two sides apart when large text makes the left one fill its room and wrap.
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

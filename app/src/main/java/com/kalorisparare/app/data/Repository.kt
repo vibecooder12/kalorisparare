@@ -1,22 +1,75 @@
 package com.kalorisparare.app.data
 
 import com.kalorisparare.app.domain.DaySummary
+import com.kalorisparare.app.domain.GoalCalculator
 import com.kalorisparare.app.domain.GoalChange
+import com.kalorisparare.app.domain.GoalMode
 import com.kalorisparare.app.domain.GoalSettings
+import com.kalorisparare.app.domain.SuggestedGoal
 import com.kalorisparare.app.domain.goalOn
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 
+/** How many activities [Repository.recentExercises] offers at most. */
+private const val RECENT_EXERCISES = 8
+
+/** @param today the date of today, asked for every time it is needed. */
 class Repository(
     private val dao: DiaryDao,
     private val store: SettingsStore,
     private val swedishFoods: SwedishFoods,
     private val openFoodFacts: OpenFoodFacts,
+    private val today: () -> LocalDate = LocalDate::now,
 ) {
-    val settings: Flow<GoalSettings> = store.settings
+    // A goal is saved in several writes, see saveGoal. Held while that goes on, and while something is read that
+    // must not come from the middle of it.
+    private val goalSave = Mutex()
+
+    /** The goal form as it was saved. Its weight is the user's current one: the latest logged, null before that. */
+    val settings: Flow<GoalSettings> =
+        combine(store.settings, dao.latestWeight().afterInterruptedSave()) { settings, weight ->
+            settings.copy(weightKg = weight?.kg)
+        }
+
     val savedFoods: Flow<List<SavedFood>> = dao.savedFoods()
+
+    /** Every goal the user has saved, oldest first. [goalOn] tells which of them applies on a day. */
+    val goalChanges: Flow<List<GoalChange>> = dao.goalChanges().afterInterruptedSave().map { it.toGoalChanges() }
+
+    /**
+     * The goal that the app suggests today, when the user follows the suggestion and it is another goal than the one
+     * in force: a new weight or a new year has moved it. Null otherwise. The goal never changes by itself: the user
+     * takes the suggestion over with [saveGoal], and it applies from that day.
+     */
+    val suggestionToConfirm: Flow<SuggestedGoal?> =
+        merge(store.settings, dao.latestWeight().afterInterruptedSave(), dao.goalChanges().afterInterruptedSave())
+            .conflate()
+            .map { suggestionNow() }
+            .distinctUntilChanged()
+
+    /** The weights the user has logged, at most one a day, oldest first. */
+    val weights: Flow<List<WeightEntry>> = dao.weights().afterInterruptedSave()
+
+    /**
+     * What the user has trained lately, for doing it again: the entry made last of each preset activity and of each
+     * activity they named themselves, the newest first. Typed names are one activity whatever their upper and lower
+     * case and the spaces around them.
+     */
+    val recentExercises: Flow<List<ExerciseEntry>> = dao.latestOfEachExercise().map { entries ->
+        entries.distinctBy { it.activity?.let { id -> "preset" to id } ?: ("typed" to it.name.trim().lowercase()) }
+            .take(RECENT_EXERCISES)
+    }
 
     fun foodOn(date: LocalDate) = dao.foodOn(date)
     fun exerciseOn(date: LocalDate) = dao.exerciseOn(date)
@@ -25,7 +78,7 @@ class Repository(
     fun summaries(from: LocalDate, to: LocalDate): Flow<List<DaySummary>> = combine(
         dao.foodTotals(from, to),
         dao.exerciseTotals(from, to),
-        goals(),
+        goalChanges,
         settings,
     ) { food, exercise, goals, settings ->
         val eaten = food.associate { it.date to it.kcal }
@@ -52,9 +105,6 @@ class Repository(
     /** @throws java.io.IOException if the service can't be reached. */
     suspend fun productByBarcode(barcode: String): Product? = openFoodFacts.product(barcode)
 
-    private fun goals(): Flow<List<GoalChange>> =
-        dao.goalChanges().map { rows -> rows.map { GoalChange(it.fromDate, it.kcal) } }
-
     suspend fun logFood(entry: FoodEntry, remember: Boolean, barcode: String?) =
         dao.logFood(entry, remember, barcode, System.currentTimeMillis())
 
@@ -64,9 +114,72 @@ class Repository(
     suspend fun deleteExercise(entry: ExerciseEntry) = dao.deleteExercise(entry)
     suspend fun deleteSavedFood(food: SavedFood) = dao.deleteSaved(food)
 
-    /** Stores the settings and applies [kcal] from [today] on, leaving earlier days' goals as they were. */
-    suspend fun saveGoal(settings: GoalSettings, kcal: Int, today: LocalDate) {
-        store.save(settings)
-        dao.upsertGoal(GoalChangeRow(today, kcal))
+    /**
+     * Logs [kg] as the weight of [date], in place of the one that day had. It is kept with one decimal.
+     *
+     * @throws IllegalArgumentException if that is not 30 to 350 kg, the limits of the goal form.
+     */
+    suspend fun saveWeight(date: LocalDate, kg: Double) {
+        val logged = requireNotNull(loggedKg(kg)) { "$kg kg is not a weight from 30 to 350 kg" }
+        finishGoalSave()
+        dao.upsertWeight(WeightEntry(date, logged))
+    }
+
+    suspend fun deleteWeight(date: LocalDate) {
+        finishGoalSave()
+        dao.deleteWeight(date)
+    }
+
+    /**
+     * Stores the goal form and applies [kcal] from [today] on, leaving earlier days' goals as they were. The weight
+     * on the form is logged for [today], unless it is the user's current weight already.
+     *
+     * The form is kept in the settings file and the rest in the diary, and the app can be stopped between the two.
+     * The settings file therefore also says which goal the form gave, until the diary has it, and whoever reads or
+     * changes goals and weights next finishes the save first. So a save happens as a whole or not at all.
+     */
+    suspend fun saveGoal(settings: GoalSettings, kcal: Int, today: LocalDate) = goalSave.withLock {
+        finishInterruptedSave()
+        val goal = PendingGoal(today, kcal, settings.weightKg?.let(::loggedKg))
+        store.save(settings, goal)
+        writeToDiary(goal)
+    }
+
+    private suspend fun writeToDiary(goal: PendingGoal) {
+        dao.saveGoal(GoalChangeRow(goal.from, goal.kcal), goal.weightKg?.let { WeightEntry(goal.from, it) })
+        store.clearPendingGoal()
+    }
+
+    /** Only while holding [goalSave]. */
+    private suspend fun finishInterruptedSave() {
+        store.pendingGoal()?.let { writeToDiary(it) }
+    }
+
+    private suspend fun finishGoalSave() = goalSave.withLock { finishInterruptedSave() }
+
+    /** This flow, once a goal save that the app did not live to finish has been finished. */
+    private fun <T> Flow<T>.afterInterruptedSave(): Flow<T> = flow {
+        try {
+            finishGoalSave()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The phone's storage can't be written now, most likely because it is full. What is stored is shown as
+            // it is, and the next one to read or write tries again.
+        }
+        emitAll(this@afterInterruptedSave)
+    }
+
+    /** From one reading of what is stored, never from the middle of a goal save. */
+    private suspend fun suggestionNow(): SuggestedGoal? = goalSave.withLock {
+        // A save that could not be finished: the goal form is ahead of the diary, and comparing them says nothing.
+        if (store.pendingGoal() != null) return@withLock null
+        val settings = store.settings.first().copy(weightKg = dao.latestWeightNow()?.kg)
+        if (settings.mode != GoalMode.SUGGESTED) return@withLock null
+        val today = today()
+        val goal = dao.goalChangesNow().toGoalChanges().goalOn(today)
+        GoalCalculator.suggest(settings, today)?.takeIf { it.kcal != goal }
     }
 }
+
+private fun List<GoalChangeRow>.toGoalChanges() = map { GoalChange(it.fromDate, it.kcal) }
